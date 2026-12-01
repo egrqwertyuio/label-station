@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Label Station{% endblock %}</title>
+    <meta name="color-scheme" content="light">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <header class="top"><div class="top-in">
+    <a class="brand" href="{{ url_for('index') }}" aria-label="Label Station home">
+      <span class="brand-text">Label Station</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="{{ url_for('index') }}" {% if request.endpoint != 'designer' %}class="on" aria-current="page"{% endif %}>Print</a>
+      <a href="{{ url_for('designer') }}" {% if request.endpoint == 'designer' %}class="on" aria-current="page"{% endif %}>Designer</a>
+    </nav>
+    <span id="printer-chip" class="chip" hidden></span>
+  </div></header>
+
+  {% if config_error %}
+  <div class="banner error" role="alert">
+    <strong>Printing is blocked.</strong> {{ config_error }}
+  </div>
+  {% endif %}
+  {% for w in config_warnings %}
+  <div class="banner warn" role="alert"><strong>Warning:</strong> {{ w }}</div>
+  {% endfor %}
+  {% if mock_mode %}
+  <div class="banner info">Test mode: labels are <strong>not</strong> sent to the printer.</div>
+  {% endif %}
+
+  <main>{% block main %}{% endblock %}</main>
+  <footer class="foot">
+    <p>Label Station{% if footer_credit %} <span class="by">· {{ footer_credit }}</span>{% endif %}</p>
+  </footer>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

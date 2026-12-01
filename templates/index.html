@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Print labels{% endblock %}
+{% block main %}
+<h1>Print labels</h1>
+<p class="lede">Choose a label to fill in, or load a spreadsheet to print a whole batch.</p>
+
+<section class="group">
+  <h2>Standard labels</h2>
+  <div class="list">
+    {% for t in templates.values() %}
+    <div class="item">
+      <div class="item-main">
+        <a class="item-title" href="{{ url_for('form', name=t.name) }}">{{ t.title }}</a>
+        <span class="item-sub">{% for f in t.fields %}{{ f.label }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+      </div>
+      <div class="item-actions">
+        <a class="button primary" href="{{ url_for('form', name=t.name) }}">Print one</a>
+        <a class="button" href="{{ url_for('batch_upload', name=t.name) }}">From a spreadsheet</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="group">
+  <h2>Custom labels</h2>
+  {% if upload_error %}
+  <div class="banner error" role="alert"><strong>Could not use that template.</strong> {{ upload_error }}</div>
+  {% endif %}
+  {% if custom_templates %}
+  <div class="list">
+    {% for t in custom_templates.values() %}
+    <div class="item">
+      <div class="item-main">
+        <a class="item-title" href="{{ url_for('form', name=t.name) }}">{{ t.title }}</a>
+        <span class="item-sub">{{ '%g' % t.width_mm }} × {{ '%g' % t.height_mm }} mm · {% for f in t.fields %}{{ f.label }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+      </div>
+      <div class="item-actions">
+        <a class="button primary" href="{{ url_for('form', name=t.name) }}">Print one</a>
+        <a class="button" href="{{ url_for('batch_upload', name=t.name) }}">From a spreadsheet</a>
+        <form method="post" action="{{ url_for('custom_forget', name=t.name) }}"><button class="link" type="submit">Remove</button></form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">No custom label loaded. Design one in the <a href="{{ url_for('designer') }}">Designer</a>, save the template file on your computer, then load it here. The station does not keep it: after a restart, load the file again.</p>
+  {% endif %}
+  <form class="custom-tools" method="post" enctype="multipart/form-data" action="{{ url_for('custom_upload') }}">
+    <div class="field">
+      <label for="tpl-file">Load a label template file</label>
+      <input id="tpl-file" name="file" type="file" required accept=".json,.labeltpl,application/json">
+      <small>A file saved from the Label Designer.</small>
+    </div>
+    <div class="actions-inline">
+      <button class="primary" type="submit">Load template</button>
+      <a class="button" href="{{ url_for('designer') }}">Open the Label Designer</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

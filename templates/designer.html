@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Label Designer{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{{ url_for('index') }}">&larr; All labels</a></p>
+<h1>Label Designer</h1>
+<p class="lede">Drag text where you want it, set the label size, then save the template file on your computer. Use <strong>Print with this design</strong> to load it into the station. Nothing is stored on the station.</p>
+
+<div id="d-error" class="banner error" role="alert" hidden></div>
+
+<div class="designer"
+     data-preview="{{ url_for('api_designer_preview') }}" data-upload="{{ url_for('custom_upload') }}"
+     data-max-fields="{{ max_fields }}" data-max-elements="{{ max_elements }}"
+     data-fonts='{{ font_choices|tojson }}'>
+  <div>
+    <section class="panel">
+      <h2>Label</h2>
+      <div class="row">
+        <div style="flex-basis:100%"><label for="d-title">Name</label><input id="d-title" type="text" maxlength="60"></div>
+        <div><label for="d-w">Width (mm)</label><input id="d-w" type="number" min="{{ w_range[0]|int }}" max="{{ w_range[1]|int }}" step="0.1"></div>
+        <div><label for="d-h">Height (mm)</label><input id="d-h" type="number" min="{{ h_range[0]|int }}" max="{{ h_range[1]|int }}" step="0.1"></div>
+        <div><label for="d-size">Stock</label>
+          <select id="d-size">
+            <option value="">Custom</option>
+            <option value="76.2x50.8">3 × 2 in</option>
+            <option value="101.6x50.8">4 × 2 in</option>
+            <option value="50.8x25.4">2 × 1 in</option>
+            <option value="101.6x76.2">4 × 3 in</option>
+            <option value="50.8x76.2">2 × 3 in</option>
+          </select></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Fields <span class="muted small">(the blanks filled in when printing; also the spreadsheet columns)</span></h2>
+      <div id="d-fields"></div>
+      <button id="d-add-field" type="button">Add field</button>
+    </section>
+
+    <section class="panel">
+      <h2>Text and pictures</h2>
+      <div id="d-elements"></div>
+      <button id="d-add-el" type="button">Add text</button>
+      <button id="d-add-qr" type="button">Add QR code</button>
+      <button id="d-add-img" type="button">Add picture</button>
+      <input id="d-img-file" type="file" accept="image/png,image/jpeg" hidden>
+      <div id="d-props" hidden>
+        <hr>
+        <div data-for="text qr">
+          <div class="row"><div style="flex-basis:100%"><label for="p-text" id="p-text-label">Text</label>
+            <input id="p-text" type="text" maxlength="500" autocomplete="off" spellcheck="false"></div></div>
+          <div class="chipbar" id="d-chips" aria-label="Insert a field"></div>
+        </div>
+        <div class="row" data-for="text"><div style="flex-basis:100%"><label for="p-font">Font</label><select id="p-font"></select></div></div>
+        <div class="row">
+          <div data-for="text"><label for="p-size">Size (pt)</label><input id="p-size" type="number" min="4" max="120" step="0.5"></div>
+          <div><label for="p-width" id="p-width-label">Box width (mm)</label><input id="p-width" type="number" min="1" step="0.1"></div>
+        </div>
+        <div class="row" data-for="qr">
+          <div><label for="p-ecc">Error correction</label>
+            <select id="p-ecc"><option value="L">L - 7%</option><option value="M">M - 15%</option><option value="Q">Q - 25%</option><option value="H">H - 30%</option></select></div>
+          <div style="flex-basis:100%"><label><input id="p-urlenc" type="checkbox"> Make field values safe for a web link (percent-encode)</label></div>
+        </div>
+        <div class="row">
+          <div><label for="p-x">X (mm)</label><input id="p-x" type="number" min="0" step="0.1"></div>
+          <div><label for="p-y">Y (mm)</label><input id="p-y" type="number" min="0" step="0.1"></div>
+        </div>
+        <div class="row" data-for="image">
+          <div style="flex-basis:100%"><label><input id="p-dither" type="checkbox"> Photo (halftone dots instead of solid black/white)</label></div>
+        </div>
+        <div class="row" data-for="text">
+          <div><label for="p-align">Align</label>
+            <select id="p-align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+          <div><label for="p-lines">If too long</label>
+            <select id="p-lines"><option value="1">Shrink on one line</option><option value="2">Wrap to two lines</option></select></div>
+        </div>
+        <button id="p-delete" type="button">Delete this item</button>
+      </div>
+    </section>
+  </div>
+
+  <div>
+    <section class="panel">
+      <h2>Layout <span class="muted small">(drag text; arrow keys nudge)</span></h2>
+      <div class="stage" id="d-stage"><canvas id="d-canvas" tabindex="0" aria-label="Label layout"></canvas></div>
+      <p class="muted small">Red dashed box: the text is wider than its box, so the printer will shrink or wrap it.</p>
+    </section>
+    <section class="panel">
+      <h2>Exactly as it will print</h2>
+      <div class="preview-box"><img id="d-preview" alt="Label preview" hidden><p id="d-preview-empty" class="muted">Rendering…</p></div>
+      <ul id="d-messages" class="messages"></ul>
+    </section>
+    <section class="panel actions-inline">
+      <button id="d-save" class="primary" type="button">Save template file</button>
+      <button id="d-use" type="button">Print with this design</button>
+      <button id="d-open-btn" type="button">Open template file…</button>
+      <input id="d-open" type="file" accept=".json,.labeltpl,application/json" hidden>
+      <button id="d-new" type="button">New design</button>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='designer.js') }}"></script>{% endblock %}

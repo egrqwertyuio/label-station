@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ tpl.title }}s from a spreadsheet{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{{ url_for('index') }}">&larr; All labels</a> · <a href="{{ url_for('form', name=tpl.name) }}">Print one label</a></p>
+<h1>{{ tpl.title }}s from a spreadsheet</h1>
+
+{% if error %}
+<div class="banner error" role="alert"><strong>Could not use that file.</strong> {{ error }}</div>
+{% endif %}
+
+<div class="split">
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('batch_do_upload', name=tpl.name) }}">
+    <div class="field">
+      <label for="file">Excel (.xlsx) or CSV file</label>
+      <input id="file" name="file" type="file" required
+             accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <small>Up to {{ max_rows }} rows, {{ max_kb // 1024 }} MB. You will review every label before anything prints.</small>
+    </div>
+    <div class="field">
+      <label for="header">First row of the file</label>
+      <select id="header" name="header">
+        <option value="auto" selected>Work it out automatically</option>
+        <option value="header">It is a header (column titles)</option>
+        <option value="none">It is a label (no header row)</option>
+      </select>
+    </div>
+    <button class="primary" type="submit">Check file</button>
+  </form>
+
+  <section>
+    <h2>How the columns are read</h2>
+    <p>A header row is optional. Without one, the columns are read in this order:</p>
+    <ol class="cols">
+      {% for f in tpl.fields %}<li><strong>{{ f.column or f.label }}</strong> <span class="muted">{{ f.hint }}</span></li>{% endfor %}
+    </ol>
+    <p>With a header row, columns can be in any order and extra columns are ignored.</p>
+    <p class="actions-inline">
+      <a class="button" href="{{ url_for('batch_starter', name=tpl.name, ext='xlsx') }}">Download Excel template</a>
+      <a class="button" href="{{ url_for('batch_starter', name=tpl.name, ext='csv') }}">Download CSV template</a>
+    </p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+# Copy to config.yaml and edit. config.yaml is git-ignored: it holds the access point password.
+# Every hardware/deployment-dependent value lives here. Edit ONLY this file to
+# change label size or DPI. Values marked CONFIRM are unverified assumptions.
+
+# --- GEOMETRY ---
+dpi: 300                    # CONFIRM: PER OWNER, UNCONFIRMED (TT230SM is 203 OR 300 dpi)
+dpi_confirmed: true         # confirmed by owner (P1 go-ahead); re-check with self-test report
+label_width_in:  3          # across the roll (owner-measured: 3 in wide)
+label_height_in: 2          # feed direction (owner-measured: 2 in tall)
+x_offset_dots: -10         # alignment trim in dots (300/in): negative = shift everything left
+
+# --- MEDIA / PRINT QUALITY (sane TT230SM defaults) ---
+gap_in: 0.12                # inter-label gap; 3mm manual default
+density: 8                  # 0-15 darkness; tune after first prints
+speed: 3                    # ips
+direction: 1                # 0/1 orientation; flip if labels print upside down
+
+# --- LABEL CONTENT ---
+logo_mode: disabled         # CONFIRM: inline | flash | disabled (disabled = roll pre-printed)
+logo_path: ./assets/logo.png
+logo_flash_name: LOGO.BMP   # used only when logo_mode: flash (file name in printer flash)
+ttf_font_path: ./assets/fonts/LiberationSans-Bold.ttf   # font for templates that use font="ttf"
+barcode_enabled: false      # CONFIRM: encode project/panel # as scannable barcode?
+
+# --- TRANSPORT ---
+device_path: /dev/usb/lp0
+
+# --- RUNTIME (read-only-FS safe) ---
+writable_dir: /run/labelstation
+
+# --- SOFTAP ---
+ap_ssid: LabelStation
+ap_password: ""             # set at deploy
+
+# --- PAGE FOOTER ---
+footer_credit: ""            # optional line shown in the page footer, e.g. "by Jane Doe"

@@ -1,0 +1,8 @@
+# local, per-device settings (hold the access point password): copy config.example.yaml
+config.yaml
+# generated
+preview_out/
+__pycache__/
+.pytest_cache/
+*.prn
+*.log

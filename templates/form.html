@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ tpl.title }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{{ url_for('index') }}">&larr; All labels</a> · <a href="{{ url_for('batch_upload', name=tpl.name) }}">Print many from a spreadsheet</a></p>
+<h1>{{ tpl.title }}</h1>
+
+{% if print_error %}
+<div class="banner error" role="alert">
+  <strong>{% if printer_failure %}Could not print.{% else %}Not printed.{% endif %}</strong>
+  {{ print_error }}
+</div>
+{% endif %}
+
+<div class="split">
+  <form id="label-form" method="post" action="{{ url_for('do_print', name=tpl.name) }}"
+        data-preview="{{ url_for('api_preview', name=tpl.name) }}" autocomplete="off">
+    {% for f in tpl.fields %}
+    <div class="field">
+      <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</label>
+      <input id="f-{{ f.name }}" name="{{ f.name }}" type="text" maxlength="{{ max_len }}"
+             value="{{ prefill[f.name] }}" {% if f.required %}required{% endif %}
+             autocomplete="off" autocapitalize="words" spellcheck="false"
+             enterkeyhint="{{ 'done' if loop.last else 'next' }}">
+      {% if f.hint %}<small>{{ f.hint }}</small>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="field copies">
+      <label for="f-copies">Number of labels</label>
+      <input id="f-copies" name="copies" type="number" inputmode="numeric" min="1"
+             max="{{ max_copies }}" value="{{ copies }}">
+    </div>
+    <button id="print-btn" class="primary" type="submit">Print label</button>
+  </form>
+
+  <section class="preview" aria-live="polite">
+    <h2>Preview</h2>
+    <div id="preview-box" class="preview-box">
+      <img id="preview-img" alt="Label preview" hidden>
+      <p id="preview-empty" class="muted">Fill in the fields to see the label.</p>
+    </div>
+    <ul id="messages" class="messages"></ul>
+  </section>
+</div>
+{% endblock %}

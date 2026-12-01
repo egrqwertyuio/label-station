@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Review labels{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{{ url_for('batch_upload', name=rv.template) }}">&larr; Upload a different file</a></p>
+<h1>Review: {{ rv.filename }}</h1>
+
+{% if error %}<div class="banner error" role="alert">{{ error }}</div>{% endif %}
+{% if busy %}<div class="banner warn">A batch is printing right now. You can review, but wait for it to finish before printing this one.</div>{% endif %}
+
+<p class="summary">
+  <strong>{{ rv.rows|length }}</strong> label{{ 's' if rv.rows|length != 1 }} found
+  {% if rv.blank_rows %}<span class="muted">({{ rv.blank_rows }} blank row{{ 's' if rv.blank_rows != 1 }} skipped)</span>{% endif %}
+</p>
+<p class="chips">
+  <span class="badge ok">{{ counts.ok }} ready</span>
+  {% if counts.notes %}<span class="badge note">{{ counts.notes }} adjusted to fit</span>{% endif %}
+  {% if counts.warn %}<span class="badge warn">{{ counts.warn }} shortened</span>{% endif %}
+  {% if counts.dup %}<span class="badge warn">{{ counts.dup }} duplicate{{ 's' if counts.dup != 1 }}</span>{% endif %}
+  {% if counts.error %}<span class="badge err">{{ counts.error }} can't print</span>{% endif %}
+</p>
+
+<details class="mapbox">
+  <summary>How the columns were read{% if rv.mapping.has_header %} (header row found){% else %} (no header row){% endif %}</summary>
+  <ul>
+    {% for num, label, name in mapping %}<li>Column {{ num }} &rarr; {% if label %}<strong>{{ label }}</strong>{% else %}<em>not used</em>{% endif %}</li>{% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('batch_remap', token=rv.token) }}" class="inline">
+    <label for="header">Read it again, treating the first row as:</label>
+    <select id="header" name="header">
+      <option value="auto">Work it out automatically</option>
+      <option value="header">A header (column titles)</option>
+      <option value="none">A label (no header row)</option>
+    </select>
+    <button type="submit">Apply</button>
+  </form>
+</details>
+
+<form id="batch-form" method="post" action="{{ url_for('batch_print', token=rv.token) }}"
+      data-preview-url="{{ url_for('batch_row_png', token=rv.token, n=0) }}" data-per-label="{{ per_label }}">
+  <div class="toolbar">
+    <button type="button" data-select="all">Select all</button>
+    <button type="button" data-select="none">Select none</button>
+    <button type="button" data-select="clean">Only ready ones</button>
+    <label class="check"><input type="checkbox" id="only-problems"> Show only rows needing attention</label>
+  </div>
+
+  <div class="table-wrap">
+    <table class="rows">
+      <thead>
+        <tr><th></th><th>Row</th>{% for f in tpl.fields %}<th>{{ f.column or f.label }}</th>{% endfor %}<th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in rv.rows %}
+        <tr class="st-{{ r.status }}" data-status="{{ r.status }}">
+          <td><input type="checkbox" name="rows" value="{{ r.n }}" {% if r.selected %}checked{% endif %}
+                     {% if r.status == 'error' %}disabled{% endif %} aria-label="Print row {{ r.n }}"></td>
+          <td class="num">{{ r.n }}</td>
+          {% for f in tpl.fields %}<td>{{ r.values[f.name] }}</td>{% endfor %}
+          <td class="status">
+            {% if r.status == 'ok' %}<span class="badge ok">Ready</span>
+            {% elif r.status == 'notes' %}<span class="badge note">Adjusted</span>
+            {% elif r.status == 'warn' %}<span class="badge warn">Shortened</span>
+            {% elif r.status == 'dup' %}<span class="badge warn">Duplicate</span>
+            {% else %}<span class="badge err">Can't print</span>{% endif %}
+            {% for m in r.errors %}<div class="msg err">{{ m }}</div>{% endfor %}
+            {% for m in r.warnings %}<div class="msg warn">{{ m }}</div>{% endfor %}
+            {% for m in r.notes %}<div class="msg">{{ m }}</div>{% endfor %}
+          </td>
+          <td>{% if r.status != 'error' %}<button type="button" class="link" data-row="{{ r.n }}">View</button>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="printbar">
+    <div class="field copies inline-field">
+      <label for="copies">Copies of each</label>
+      <input id="copies" name="copies" type="number" inputmode="numeric" min="1" max="{{ max_copies }}" value="1">
+    </div>
+    <div class="printbar-info"><strong id="sel-count">0</strong> labels selected · about <span id="est">0 min</span></div>
+    <button id="print-all" class="primary" type="submit" {% if busy %}disabled{% endif %}>Print selected labels</button>
+  </div>
+</form>
+
+<dialog id="preview-dialog">
+  <img id="preview-img" alt="Label preview">
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='batch.js') }}"></script>{% endblock %}

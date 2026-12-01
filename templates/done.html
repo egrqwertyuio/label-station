@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Sent{% endblock %}
+{% block main %}
+<div class="banner ok" role="status">
+  <strong>Sent {{ r.copies }} label{{ 's' if r.copies != 1 }} to the printer.</strong>
+  <span class="muted"> ({{ r.via }})</span>
+</div>
+<h1>{{ r.title }}</h1>
+<div class="split">
+  <section class="preview">
+    <div class="preview-box"><img src="{{ r.image }}" alt="What was printed"></div>
+  </section>
+  <section>
+    {% if r.warnings or r.notes %}
+    <ul class="messages">
+      {% for w in r.warnings %}<li class="warn">{{ w }}</li>{% endfor %}
+      {% for n in r.notes %}<li class="note">{{ n }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <dl class="values">
+      {% for f in tpl.fields %}<dt>{{ f.label }}</dt><dd>{{ r.entered[f.name] or '—' }}</dd>{% endfor %}
+    </dl>
+    <div class="actions">
+      <a class="button primary" href="{{ url_for('form', name=r.template, copies=r.copies, **r.entered) }}">Print another like this</a>
+      <a class="button" href="{{ url_for('form', name=r.template) }}">New {{ tpl.title|lower }}</a>
+      <a class="button" href="{{ url_for('index') }}">All labels</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

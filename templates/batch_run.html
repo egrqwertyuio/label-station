@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Printing{% endblock %}
+{% block main %}
+<h1>Printing {{ tpl.title|lower }}s</h1>
+<div id="run" data-status-url="{{ url_for('api_batch', token=rv.token) }}"
+     data-cancel-url="{{ url_for('api_batch_cancel', token=rv.token) }}">
+  <div id="state-banner" class="banner info" role="status">Starting…</div>
+  <progress id="bar" max="{{ snap.total }}" value="{{ snap.printed }}"></progress>
+  <p class="progress-text"><strong id="printed">{{ snap.printed }}</strong> of <strong>{{ snap.total }}</strong> printed
+    <span id="current" class="muted"></span></p>
+
+  <div id="problems" hidden>
+    <h2>Problems</h2>
+    <ul id="problem-list" class="messages"></ul>
+  </div>
+
+  <div class="actions">
+    <button id="cancel" type="button">Stop after this label</button>
+    <form id="resume-form" method="post" action="{{ url_for('batch_resume', token=rv.token) }}" hidden>
+      <button class="primary" type="submit">Resume from where it stopped</button>
+    </form>
+    <a id="report" class="button" href="{{ url_for('batch_report', token=rv.token) }}">Download report (CSV)</a>
+    <a class="button" href="{{ url_for('batch_review', token=rv.token) }}">Back to the list</a>
+  </div>
+  <p class="muted small">If you stop a batch, one label may already be on its way to the printer and will still print.</p>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='batch.js') }}"></script>{% endblock %}

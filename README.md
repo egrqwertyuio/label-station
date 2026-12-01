@@ -61,5 +61,5 @@ values) and `image` (embedded PNG/JPEG, width, optional halftone). Files are val
 
 ## Licence
 
-No licence has been chosen yet. Bundled third-party components keep their own licences: `vendor/segno`
+MIT, see [LICENSE](LICENSE). Bundled third-party components keep their own licences: `vendor/segno`
 (BSD), the DejaVu fonts and Liberation Sans (see `assets/fonts`).

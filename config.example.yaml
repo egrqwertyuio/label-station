@@ -5,8 +5,8 @@
 # --- GEOMETRY ---
 dpi: 300                    # CONFIRM: PER OWNER, UNCONFIRMED (TT230SM is 203 OR 300 dpi)
 dpi_confirmed: true         # confirmed by owner (P1 go-ahead); re-check with self-test report
-label_width_in:  3          # across the roll (owner-measured: 3 in wide)
-label_height_in: 2          # feed direction (owner-measured: 2 in tall)
+label_width_in:  3          # across the roll
+label_height_in: 1.75       # feed direction (set to your label stock)
 x_offset_dots: -10         # alignment trim in dots (300/in): negative = shift everything left
 
 # --- MEDIA / PRINT QUALITY (sane TT230SM defaults) ---

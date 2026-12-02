@@ -7,22 +7,26 @@
   if (!root) { return; }
   var $ = function (id) { return document.getElementById(id); };
   var CAP = 0.69, PT = 25.4 / 72, KEY = "labelstation.designer.draft2";
+  // Opened from "Adjust layout": start from that label's own design, with a draft of its own
+  var startEl = document.getElementById("d-start"), start = null;
+  try { start = startEl ? JSON.parse(startEl.textContent) : null; } catch (e) { start = null; }
+  if (start) { KEY += ":" + start.name; }
   var maxFields = +root.dataset.maxFields, maxEls = +root.dataset.maxElements;
   var FONTS = JSON.parse(root.dataset.fonts || "[]");       // [[key, label], ...]
   var MAX_IMG_BYTES = 380 * 1024, MAX_IMAGES = 6;
 
   function fresh() {
-    return { title: "My label", width_mm: 76.2, height_mm: 50.8,
+    return { title: "My label", width_mm: 76.2, height_mm: 44.45,
       fields: [{ name: "name", label: "Name", required: true, sample: "Sample" }],
       elements: [textEl("{name}", 5, 5, 24, 66.2)] };
   }
   function textEl(text, x, y, size, w) {
-    return { type: "text", text: text, x_mm: x, y_mm: y, size_pt: size, width_mm: w, align: "left", max_lines: 1, font: "sans-bold" };
+    return { type: "text", text: text, x_mm: x, y_mm: y, size_pt: size, width_mm: w, align: "left", max_lines: 1, font: "sans-bold", value_x_mm: null };
   }
   function qrEl(text, x, y, size) {
     return { type: "qr", text: text, x_mm: x, y_mm: y, width_mm: size, ecc: "M", url_encode: false };
   }
-  var st = fresh(), sel = 0, seq = 0, timer = null;
+  var st = fresh(), sel = 0, seq = 0, timer = null, sizeNote = "";
 
   function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -44,8 +48,17 @@
 
   // ---- model <-> file
   function exportObj() {
+    var o = exportRaw();
+    o.elements.forEach(function (e) { if (e.type === "text" && e.value_x_mm == null) { delete e.value_x_mm; } });
+    return o;
+  }
+  function exportRaw() {
     return { format: "labelstation-template", version: 1, title: st.title, width_mm: st.width_mm, height_mm: st.height_mm,
-      fields: st.fields.map(function (f) { return { name: f.name, label: f.label, required: f.required, sample: f.sample || "" }; }),
+      fields: st.fields.map(function (f) {
+        var o = { name: f.name, label: f.label, required: f.required, sample: f.sample || "" };
+        if (f.hint) { o.hint = f.hint; } if (f.column) { o.column = f.column; } if (f.aliases && f.aliases.length) { o.aliases = f.aliases; }
+        return o;
+      }),
       elements: st.elements.map(function (e) {
         if (e.type === "image") {
           return { type: "image", data: e.data, x_mm: e.x_mm, y_mm: e.y_mm, width_mm: e.width_mm, dither: !!e.dither };
@@ -54,7 +67,7 @@
           return { type: "qr", text: e.text, x_mm: e.x_mm, y_mm: e.y_mm, size_mm: e.width_mm, ecc: e.ecc, url_encode: !!e.url_encode };
         }
         return { type: "text", text: e.text, x_mm: e.x_mm, y_mm: e.y_mm, size_pt: e.size_pt, width_mm: e.width_mm,
-          align: e.align, max_lines: e.max_lines, font: e.font };
+          align: e.align, max_lines: e.max_lines, font: e.font, value_x_mm: e.value_x_mm };
       }) };
   }
 
@@ -68,7 +81,10 @@
     if (!o || o.format !== "labelstation-template") { throw new Error("That is not a label template file."); }
     var n = fresh();
     st = { title: String(o.title || n.title), width_mm: num(o.width_mm, n.width_mm), height_mm: num(o.height_mm, n.height_mm),
-      fields: (o.fields || []).map(function (f) { return { name: String(f.name), label: String(f.label), required: f.required !== false, sample: String(f.sample || "") }; }),
+      fields: (o.fields || []).map(function (f) {
+        return { name: String(f.name), label: String(f.label), required: f.required !== false, sample: String(f.sample || ""),
+          hint: f.hint ? String(f.hint) : "", column: f.column ? String(f.column) : "", aliases: Array.isArray(f.aliases) ? f.aliases.map(String) : [] };
+      }),
       elements: (o.elements || []).map(function (e) {
         if (e.type === "image") {
           var im = { type: "image", data: String(e.data), x_mm: num(e.x_mm, 0), y_mm: num(e.y_mm, 0), width_mm: num(e.width_mm, 20), dither: !!e.dither, _ar: 1 };
@@ -80,10 +96,15 @@
         }
         var t = textEl(String(e.text), num(e.x_mm, 0), num(e.y_mm, 0), num(e.size_pt, 12), num(e.width_mm, 20));
         t.align = e.align || "left"; t.max_lines = e.max_lines === 2 ? 2 : 1;
+        t.value_x_mm = e.value_x_mm == null ? null : num(e.value_x_mm, null);
         t.font = FONTS.some(function (f) { return f[0] === e.font; }) ? e.font : "sans-bold";
         return t;
       }) };
     sel = st.elements.length ? 0 : -1;
+    if (Math.abs(st.width_mm - 76.2) < 0.05 && Math.abs(st.height_mm - 50.8) < 0.05) {
+      st.height_mm = 44.45;
+      sizeNote = "Label height changed from 2 in to 1.75 in, the real label size. Check that nothing sits below the bottom edge.";
+    }
   }
 
   // ---- drawing
@@ -130,11 +151,17 @@
       } else if (e.type === "qr") {
         drawQrStub(b);
       } else {
-        var cap = e.size_pt * PT * CAP, text = sampleText(e.text);
-        ctx.font = fontFor(e); ctx.textBaseline = "alphabetic"; ctx.textAlign = e.align;
-        over = ctx.measureText(text).width / k > e.width_mm + 0.05;
-        var ax = e.align === "left" ? b.x : e.align === "center" ? b.x + b.w / 2 : b.x + b.w;
-        ctx.fillStyle = "#000"; ctx.fillText(text, ax * k, (e.y_mm + cap) * k);
+        var cap = e.size_pt * PT * CAP, text = sampleText(e.text), bx = b.x, bw = b.w;
+        ctx.font = fontFor(e); ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#000";
+        var cut = e.value_x_mm != null && e.text.indexOf("{") > 0 ? e.text.indexOf("{") : -1;
+        if (cut > 0) {   // label part stays at X, the value starts in its own column
+          ctx.textAlign = "left"; ctx.fillText(e.text.slice(0, cut).trim(), b.x * k, (e.y_mm + cap) * k);
+          bx = e.value_x_mm; bw = b.x + b.w - bx; text = sampleText(e.text.slice(cut));
+        }
+        ctx.textAlign = e.align;
+        over = ctx.measureText(text).width / k > bw + 0.05;
+        var ax = e.align === "left" ? bx : e.align === "center" ? bx + bw / 2 : bx + bw;
+        ctx.fillText(text, ax * k, (e.y_mm + cap) * k);
       }
       ctx.setLineDash([4, 3]); ctx.lineWidth = i === sel ? 2 : 1;
       ctx.strokeStyle = over ? "#c0392b" : i === sel ? "#be4e28" : "rgba(80,121,130,.55)";
@@ -202,6 +229,7 @@
     $("p-text").value = e.text;
     if (qr) { $("p-ecc").value = e.ecc; $("p-urlenc").checked = !!e.url_encode; return; } $("p-size").value = e.size_pt; $("p-font").value = e.font;
     $("p-align").value = e.align; $("p-lines").value = String(e.max_lines);
+    $("p-valx").value = e.value_x_mm == null ? "" : e.value_x_mm;
   }
 
   function select(i) { sel = i; renderElements(); renderChips(); fillProps(); draw(); }
@@ -219,10 +247,30 @@
   bindProp("p-y", function (e, n) { e.y_mm = Math.max(0, num(n.value, e.y_mm)); });
   bindProp("p-align", function (e, n) { if (e.type === "text") { e.align = n.value; } });
   bindProp("p-lines", function (e, n) { if (e.type === "text") { e.max_lines = n.value === "2" ? 2 : 1; } });
+  bindProp("p-valx", function (e, n) {
+    if (e.type === "text") { var v = parseFloat(n.value); e.value_x_mm = isFinite(v) ? Math.max(0, v) : null; }
+  });
   bindProp("p-font", function (e, n) { if (e.type === "text") { e.font = n.value; } });
   bindProp("p-ecc", function (e, n) { if (e.type === "qr") { e.ecc = n.value; } });
   bindProp("p-urlenc", function (e, n) { if (e.type === "qr") { e.url_encode = n.checked; } }, "change");
   bindProp("p-dither", function (e, n) { if (e.type === "image") { e.dither = n.checked; } }, "change");
+  function shiftBelow(dir) {
+    var e = st.elements[sel]; if (!e) { return; }
+    var amt = Math.max(0.5, num($("p-shift").value, 3)) * dir, below = [];
+    st.elements.forEach(function (o, i) { if (i !== sel && o.y_mm > e.y_mm + 0.01) { below.push(o); } });
+    if (!below.length) { showError("Nothing starts lower than this item."); return; }
+    if (amt > 0) {   // never push anything off the bottom of the label
+      var room = Math.min.apply(null, below.map(function (o) { var b = box(o); return st.height_mm - (b.y + b.h); }));
+      if (room < amt) {
+        showError("Not enough room: only about " + Math.max(0, Math.floor(room * 10) / 10) + " mm is left below the lowest item. Move it up first, or use a smaller amount.");
+        return;
+      }
+    }
+    below.forEach(function (o) { o.y_mm = Math.max(0, r1(o.y_mm + amt)); });
+    showError(""); changed();
+  }
+  $("p-shift-down").addEventListener("click", function () { shiftBelow(1); });
+  $("p-shift-up").addEventListener("click", function () { shiftBelow(-1); });
   $("p-delete").addEventListener("click", function () {
     if (!st.elements[sel]) { return; }
     st.elements.splice(sel, 1); sel = Math.min(sel, st.elements.length - 1); renderElements(); fillProps(); changed();
@@ -280,12 +328,15 @@
   // ---- label settings
   function syncSettings() {
     $("d-title").value = st.title; $("d-w").value = st.width_mm; $("d-h").value = st.height_mm;
-    var key = st.width_mm + "x" + st.height_mm; var opt = $("d-size");
+    syncStock();
+  }
+  function syncStock() {
+    var key = st.width_mm + "x" + st.height_mm, opt = $("d-size");
     opt.value = Array.prototype.some.call(opt.options, function (o) { return o.value === key; }) ? key : "";
   }
   $("d-title").addEventListener("input", function () { st.title = $("d-title").value; changed(true); });
-  $("d-w").addEventListener("input", function () { st.width_mm = num($("d-w").value, st.width_mm); changed(true); });
-  $("d-h").addEventListener("input", function () { st.height_mm = num($("d-h").value, st.height_mm); changed(true); });
+  $("d-w").addEventListener("input", function () { st.width_mm = num($("d-w").value, st.width_mm); syncStock(); changed(true); });
+  $("d-h").addEventListener("input", function () { st.height_mm = num($("d-h").value, st.height_mm); syncStock(); changed(true); });
   $("d-size").addEventListener("change", function () {
     var v = $("d-size").value; if (!v) { return; }
     var p = v.split("x"); st.width_mm = +p[0]; st.height_mm = +p[1]; syncSettings(); changed();
@@ -335,6 +386,7 @@
           $("d-preview").src = res.image; $("d-preview").hidden = false; $("d-preview-empty").hidden = true;
           $("d-preview").classList.remove("fresh"); void $("d-preview").offsetWidth; $("d-preview").classList.add("fresh");
           res.warnings.forEach(function (w) { addMsg("warn", w); }); res.notes.forEach(function (n) { addMsg("note", n); });
+          if (sizeNote) { addMsg("note", sizeNote); }
         } else {
           $("d-preview").hidden = true; $("d-preview-empty").hidden = false; $("d-preview-empty").textContent = "No preview yet.";
           addMsg("err", res.error);
@@ -380,7 +432,21 @@
   });
 
   function refreshAll() { syncSettings(); renderFields(); renderChips(); renderElements(); fillProps(); draw(); refreshPreview(); }
-  try { var saved = localStorage.getItem(KEY); if (saved) { loadObj(JSON.parse(saved)); } } catch (e) { st = fresh(); sel = 0; }
+  function loadStart() {
+    loadObj(JSON.parse(JSON.stringify(start.file)));
+    if (!/\(adjusted\)$/.test(st.title)) { st.title = (st.title + " (adjusted)").slice(0, 60); }
+  }
+  try {
+    var saved = localStorage.getItem(KEY);
+    if (saved) { loadObj(JSON.parse(saved)); } else if (start) { loadStart(); }
+  } catch (e) { st = fresh(); sel = 0; if (start) { try { loadStart(); } catch (e2) { st = fresh(); sel = 0; } } }
+  if (start && $("d-reset")) {
+    $("d-reset").addEventListener("click", function () {
+      if (!window.confirm("Throw away your changes and start again from the " + (start.standard ? "standard" : "loaded") + " label?")) { return; }
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      loadStart(); refreshAll(); showError("");
+    });
+  }
   window.addEventListener("resize", draw);
   refreshAll();
 })();

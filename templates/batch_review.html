@@ -14,7 +14,7 @@
 <p class="chips">
   <span class="badge ok">{{ counts.ok }} ready</span>
   {% if counts.notes %}<span class="badge note">{{ counts.notes }} adjusted to fit</span>{% endif %}
-  {% if counts.warn %}<span class="badge warn">{{ counts.warn }} shortened</span>{% endif %}
+  {% if counts.warn %}<span class="badge warn">{{ counts.warn }} need a look</span>{% endif %}
   {% if counts.dup %}<span class="badge warn">{{ counts.dup }} duplicate{{ 's' if counts.dup != 1 }}</span>{% endif %}
   {% if counts.error %}<span class="badge err">{{ counts.error }} can't print</span>{% endif %}
 </p>
@@ -59,7 +59,7 @@
           <td class="status">
             {% if r.status == 'ok' %}<span class="badge ok">Ready</span>
             {% elif r.status == 'notes' %}<span class="badge note">Adjusted</span>
-            {% elif r.status == 'warn' %}<span class="badge warn">Shortened</span>
+            {% elif r.status == 'warn' %}<span class="badge warn">Check</span>
             {% elif r.status == 'dup' %}<span class="badge warn">Duplicate</span>
             {% else %}<span class="badge err">Can't print</span>{% endif %}
             {% for m in r.errors %}<div class="msg err">{{ m }}</div>{% endfor %}

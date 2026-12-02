@@ -1,0 +1,123 @@
+{
+  "format": "labelstation-template",
+  "version": 1,
+  "title": "Binder label",
+  "width_mm": 76.2,
+  "height_mm": 44.45,
+  "fields": [
+    {
+      "name": "company",
+      "label": "Customer Name",
+      "required": true,
+      "hint": "Big title at the top",
+      "column": "Customer Name",
+      "aliases": [
+        "customer",
+        "company",
+        "company name",
+        "client"
+      ],
+      "sample": "NAME"
+    },
+    {
+      "name": "city",
+      "label": "City, State",
+      "required": true,
+      "hint": "Printed after CITY:",
+      "column": "City, State",
+      "aliases": [
+        "city",
+        "location"
+      ],
+      "sample": "CITY, ST"
+    },
+    {
+      "name": "project_number",
+      "label": "Project #",
+      "required": true,
+      "hint": "Printed after PROJECT:",
+      "column": "Project #",
+      "aliases": [
+        "project",
+        "project number",
+        "project no",
+        "job",
+        "job number"
+      ],
+      "sample": "PROJNUM"
+    },
+    {
+      "name": "panel_number",
+      "label": "Panel Number",
+      "required": true,
+      "hint": "Printed after PANEL:",
+      "column": "Panel Number",
+      "aliases": [
+        "panel",
+        "panel no",
+        "panel num"
+      ],
+      "sample": "PANEL"
+    }
+  ],
+  "elements": [
+    {
+      "type": "text",
+      "text": "{company}",
+      "x_mm": 4.6,
+      "y_mm": 5,
+      "size_pt": 24,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 1,
+      "font": "sans-bold"
+    },
+    {
+      "type": "text",
+      "text": "CITY: {city}",
+      "x_mm": 4.7,
+      "y_mm": 14,
+      "size_pt": 14,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 2,
+      "font": "sans",
+      "value_x_mm": 29
+    },
+    {
+      "type": "text",
+      "text": "PROJECT: {project_number}",
+      "x_mm": 4.8,
+      "y_mm": 21.4,
+      "size_pt": 14,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 2,
+      "font": "sans",
+      "value_x_mm": 29
+    },
+    {
+      "type": "text",
+      "text": "PANEL: {panel_number}",
+      "x_mm": 5,
+      "y_mm": 29,
+      "size_pt": 14,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 2,
+      "font": "sans",
+      "value_x_mm": 29
+    },
+    {
+      "type": "text",
+      "text": "Support: +1-555-010-0199",
+      "x_mm": 30.3,
+      "y_mm": 38.3,
+      "size_pt": 10,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 1,
+      "font": "sans-bold"
+    }
+  ]
+}

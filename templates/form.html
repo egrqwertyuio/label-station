@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ tpl.title }}{% endblock %}
 {% block main %}
-<p class="crumb"><a href="{{ url_for('index') }}">&larr; All labels</a> · <a href="{{ url_for('batch_upload', name=tpl.name) }}">Print many from a spreadsheet</a></p>
+<p class="crumb"><a href="{{ url_for('index') }}">&larr; All labels</a> · <a href="{{ url_for('batch_upload', name=tpl.name) }}">Print many from a spreadsheet</a> · <a href="{{ url_for('designer', template=tpl.name) }}">Adjust layout</a></p>
 <h1>{{ tpl.title }}</h1>
 
 {% if print_error %}

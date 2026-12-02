@@ -6,6 +6,15 @@
 <p class="lede">Drag text where you want it, set the label size, then save the template file on your computer. Use <strong>Print with this design</strong> to load it into the station. Nothing is stored on the station.</p>
 
 <div id="d-error" class="banner error" role="alert" hidden></div>
+{% if start %}
+<script type="application/json" id="d-start">{{ start|tojson }}</script>
+<div id="d-start-note" class="banner info">
+  <strong>Adjusting the {{ 'standard ' if start.standard }}{{ start.title }}.</strong>
+  {% if start.standard %}The standard label stays as it is; your changes are used when you press <em>Print with this design</em>.{% else %}Press <em>Print with this design</em> to use your changes.{% endif %}
+  The adjusted label is kept until the station restarts; <em>Save template file</em> keeps it for good.
+  <button id="d-reset" type="button">Start over from {{ 'the standard' if start.standard else 'the loaded' }} label</button>
+</div>
+{% endif %}
 
 <div class="designer"
      data-preview="{{ url_for('api_designer_preview') }}" data-upload="{{ url_for('custom_upload') }}"
@@ -21,7 +30,7 @@
         <div><label for="d-size">Stock</label>
           <select id="d-size">
             <option value="">Custom</option>
-            <option value="76.2x50.8">3 × 2 in</option>
+            <option value="76.2x44.45">3 × 1.75 in</option>
             <option value="101.6x50.8">4 × 2 in</option>
             <option value="50.8x25.4">2 × 1 in</option>
             <option value="101.6x76.2">4 × 3 in</option>
@@ -72,6 +81,17 @@
             <select id="p-align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
           <div><label for="p-lines">If too long</label>
             <select id="p-lines"><option value="1">Shrink on one line</option><option value="2">Wrap to two lines</option></select></div>
+        </div>
+        <div class="row" data-for="text">
+          <div style="flex-basis:100%"><label for="p-valx">Value column X (mm), optional</label>
+            <input id="p-valx" type="number" min="0" step="0.1" placeholder="none">
+            <p class="muted small">For text like <em>DEVICE: {field}</em>: the label stays at X and the value starts at this column, so wrapped lines line up under it, like the standard Device label. Use the same number on several rows to line their values up.</p></div>
+        </div>
+        <div class="row">
+          <div style="flex-basis:100%"><label for="p-shift">Make room: move the items below this one</label>
+            <div class="inline-ctl"><input id="p-shift" type="number" value="3" min="0.5" step="0.5"> <span>mm</span>
+              <button id="p-shift-down" type="button">Down</button><button id="p-shift-up" type="button">Up</button></div>
+            <p class="muted small">Moves every item that starts lower than this one. Use it when a long value needs a second line.</p></div>
         </div>
         <button id="p-delete" type="button">Delete this item</button>
       </div>

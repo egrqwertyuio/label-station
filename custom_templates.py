@@ -49,7 +49,10 @@ DEFAULT_FONT = "sans-bold"
 MIN_W_MM, MAX_W_MM = 20.0, 108.0     # TT230SM prints up to 4 in across
 MIN_H_MM, MAX_H_MM = 10.0, 250.0
 MAX_FIELDS, MAX_ELEMENTS = 12, 40
-RESERVED_FIELDS = {"copies"}         # the print form already has an input of that name
+# "copies": the print form already has an input of that name. The rest are properties of an HTML
+# <form>: an input with such a name would shadow them and break the page's scripts.
+RESERVED_FIELDS = {"copies", "elements", "length", "method", "action", "target", "enctype", "encoding",
+                   "submit", "reset", "dataset", "style", "children", "attributes", "id", "hidden"}
 CAP_RATIO = 0.69                     # capital height / font size, Liberation Sans Bold
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
@@ -150,8 +153,8 @@ def _qr(e: dict, where: str, names: set[str], width: float, height: float) -> Qr
         size_mm=_num(e.get("size_mm"), f"{where} size (mm)", 5, min(width, height)), ecc=ecc, url_encode=enc)
 
 
-def parse_template(raw: bytes | str | dict) -> Template:
-    """Validate a template file (bytes/str JSON or an already-decoded dict) -> Template."""
+def decode_template(raw: bytes | str | dict) -> dict:
+    """The template file's JSON object (bytes/str JSON or an already-decoded dict); no field checks yet."""
     if isinstance(raw, (bytes, str)):
         if len(raw) > MAX_FILE_BYTES:
             raise TemplateFileError("That template file is too large")
@@ -163,6 +166,12 @@ def parse_template(raw: bytes | str | dict) -> Template:
         data = raw
     if not isinstance(data, dict) or data.get("format") != FORMAT:
         raise TemplateFileError("That is not a label template file (made with the Label Designer)")
+    return data
+
+
+def parse_template(raw: bytes | str | dict) -> Template:
+    """Validate a template file (bytes/str JSON or an already-decoded dict) -> Template."""
+    data = decode_template(raw)
     if data.get("version") != VERSION:
         raise TemplateFileError(f"Unsupported template version {data.get('version')!r}")
     _only_keys(data, {"format", "version", "title", "width_mm", "height_mm", "fields", "elements"}, "Template")
@@ -183,7 +192,8 @@ def parse_template(raw: bytes | str | dict) -> Template:
         name = f.get("name")
         if not isinstance(name, str) or not NAME_RE.match(name) or name in RESERVED_FIELDS:
             raise TemplateFileError(f"{where}: name must be lowercase letters, digits and _ "
-                                    f"(starting with a letter, max 24) and not 'copies'")
+                                    f"(starting with a letter, max 24) and not a reserved word "
+                                    f"({', '.join(sorted(RESERVED_FIELDS))})")
         if any(x.name == name for x in fields):
             raise TemplateFileError(f"{where}: two fields are named {name!r}")
         label = _text(f.get("label"), f"{where} label", 1, 40)
@@ -217,7 +227,8 @@ def parse_template(raw: bytes | str | dict) -> Template:
         where = f"Text {i}"
         if kind != "text":
             raise TemplateFileError(f"Element {i}: unknown element type {kind!r}")
-        _only_keys(e, {"type", "text", "x_mm", "y_mm", "size_pt", "width_mm", "align", "max_lines", "font"}, where)
+        _only_keys(e, {"type", "text", "x_mm", "y_mm", "size_pt", "width_mm", "align", "max_lines", "font",
+                       "value_x_mm"}, where)
         font = e.get("font", DEFAULT_FONT)
         if font not in FONTS:
             raise TemplateFileError(f"{where}: unknown font {font!r}")
@@ -234,11 +245,28 @@ def parse_template(raw: bytes | str | dict) -> Template:
         if max_lines not in (1, 2) or isinstance(max_lines, bool):
             raise TemplateFileError(f"{where}: max_lines must be 1 or 2")
         cap_mm = size_pt * 25.4 / 72 * CAP_RATIO
+        value_x = e.get("value_x_mm")
+        if value_x is not None:
+            value_x = _num(value_x, f"{where} value column x (mm)", 0, width)
+            if not x < value_x <= x + box - 1:
+                raise TemplateFileError(f"{where}: the value column must lie inside the text box "
+                                        f"(between {x:g} and {x + box - 1:g} mm)")
+            head, brace, rest = text.partition("{")
+            if not head.strip() or not brace:
+                raise TemplateFileError(f"{where}: a value column needs a label before the first field, "
+                                        f"like 'DEVICE: {{field}}'")
+            text = brace + rest
+        common = dict(y_mm=y, height_mm=cap_mm, size_pt=size_pt, font="ttf", font_file=FONTS[font][1])
+        if value_x is not None:
+            # Like the standard Device label: the label part stays put, the value starts in its own
+            # column and wraps under itself.
+            elements.append(TextElement(head.strip(), x_mm=x, max_width_mm=value_x - x, **common))
+            x, box = value_x, x + box - value_x
         elements.append(TextElement(
-            text, x_mm=x, y_mm=y, height_mm=cap_mm, size_pt=size_pt, max_width_mm=box, align=align,
-            font="ttf", font_file=FONTS[font][1], max_lines=max_lines,
+            text, x_mm=x, max_width_mm=box, align=align, max_lines=max_lines,
             band_mm=cap_mm * (2 + LINE_GAP) if max_lines == 2 else None,
-            wrap_anchor="top"))
+            shrink_floor=1.0,   # "wrap to two lines" wraps at full size; it must not shrink first
+            wrap_anchor="top", baseline=value_x is not None, **common))
 
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
     ident = "c" + hashlib.sha1(canonical.encode()).hexdigest()[:10]

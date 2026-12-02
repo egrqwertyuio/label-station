@@ -132,7 +132,10 @@ class BatchRun:
     def __init__(self, review: Review, tpl: Template, rows: list[Row], copies: int,
                  load_cfg: Callable[[], tuple[Config | None, str | None]],
                  send: Callable[[Job, Config], str], wait: Callable[[Config], object],
-                 settle: float | None = None, sleep: Callable[[float], None] = time.sleep):
+                 settle: float | None = None, sleep: Callable[[float], None] = time.sleep,
+                 prior: list["Outcome"] | None = None):
+        """`prior`: outcomes of an earlier run being resumed. They count towards this run's totals
+        and report, so a resumed batch still shows (and reports) every label of the whole batch."""
         self.review, self.tpl, self.rows, self.copies = review, tpl, rows, copies
         self._load_cfg, self._send, self._wait = load_cfg, send, wait
         self._settle, self._sleep = SETTLE_SECONDS if settle is None else settle, sleep
@@ -140,7 +143,8 @@ class BatchRun:
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
         self.state = "queued"           # queued | running | done | cancelled | stopped
-        self.outcomes: list[Outcome] = []
+        self.outcomes: list[Outcome] = list(prior or [])
+        self._prior_rows = len({o.n for o in self.outcomes})
         self.current: str = ""
         self.error: str | None = None
         self.started = self.finished = 0.0
@@ -168,7 +172,7 @@ class BatchRun:
             failed = [o for o in self.outcomes if o.status == "failed"]
             handled = {o.n for o in self.outcomes if o.status != "not-printed"}  # not-printed stays pending
             return {
-                "state": self.state, "total": len(self.rows), "printed": printed,
+                "state": self.state, "total": len(self.rows) + self._prior_rows, "printed": printed,
                 "failed": [{"n": o.n, "label": o.label, "message": o.message} for o in failed],
                 "remaining": [r.n for r in self.rows if r.n not in handled],
                 "current": self.current, "error": self.error, "copies": self.copies,

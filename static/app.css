@@ -29,7 +29,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; min-width: 0; }
 .brand-logo { height: 26px; width: auto; display: block; }
 .brand-text { font-weight: 600; font-size: 14px; color: var(--ink); letter-spacing: .01em; white-space: nowrap;
-  line-height: 1.1; }
+  padding-left: 12px; border-left: 1px solid var(--line); line-height: 1.1; }
 .nav { display: flex; align-self: stretch; gap: 2px; margin-right: auto; }
 .nav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); text-decoration: none;
   font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px;
@@ -184,7 +184,12 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }
 
 /* ---- designer */
 [hidden] { display: none !important; }
-.designer { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+.designer { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.designer > div { min-width: 0; }
+.inline-ctl { display: flex; gap: 8px; align-items: center; }
+.inline-ctl input { width: 90px; }
+#d-start-note button { margin-left: 8px; }
+.hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
 .panel h2 { margin: 0 0 10px; }
 .panel h2 .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }

@@ -14,7 +14,7 @@ from pathlib import Path
 import printer
 from config import ConfigError, load_config
 from logo_tool import LogoError
-from templates_def import TEMPLATES
+from standard_templates import TEMPLATES
 from tspl import LayoutError, TemplateError, build_job
 
 HERE = Path(__file__).resolve().parent

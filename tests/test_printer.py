@@ -6,7 +6,7 @@ import pytest
 import printer
 import print_label
 from config import Config
-from templates_def import DEVICE
+from legacy_layouts import DEVICE
 from tspl import build_job
 
 VALS = {"panel_name": "LP-1A", "device_name": "Main", "device_type": "Breaker"}

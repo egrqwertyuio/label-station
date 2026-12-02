@@ -16,10 +16,12 @@
       <div class="item-actions">
         <a class="button primary" href="{{ url_for('form', name=t.name) }}">Print one</a>
         <a class="button" href="{{ url_for('batch_upload', name=t.name) }}">From a spreadsheet</a>
+        <a class="button" href="{{ url_for('designer', template=t.name) }}">Adjust layout</a>
       </div>
     </div>
     {% endfor %}
   </div>
+  <p class="hint">Need a different layout for one job (a long city name, say)? <strong>Adjust layout</strong> opens the label in the designer; the standard label itself never changes.</p>
 </section>
 
 <section class="group">
@@ -38,6 +40,7 @@
       <div class="item-actions">
         <a class="button primary" href="{{ url_for('form', name=t.name) }}">Print one</a>
         <a class="button" href="{{ url_for('batch_upload', name=t.name) }}">From a spreadsheet</a>
+        <a class="button" href="{{ url_for('designer', template=t.name) }}">Adjust layout</a>
         <form method="post" action="{{ url_for('custom_forget', name=t.name) }}"><button class="link" type="submit">Remove</button></form>
       </div>
     </div>

@@ -6,9 +6,9 @@ import pytest
 
 import sheets
 from sheets import SheetError, map_columns, read_rows
-from templates_def import BINDER, DEVICE
+from legacy_layouts import BINDER, DEVICE
 
-CSV_NO_HEADER = "AX12.34560-1,CP-32,ALARM HORN\r\nAIM32.32025A-1,CP-32,AC INTERFACE MODULE\r\n"
+CSV_NO_HEADER = "AH32.32240-1,CP-32,ALARM HORN\r\nAXM32.32025A-1,CP-32,AC INTERFACE MODULE\r\n"
 
 
 def xlsx_bytes(rows, **kw):
@@ -24,7 +24,7 @@ def xlsx_bytes(rows, **kw):
 # ---- reading
 def test_csv_with_bom_and_crlf_like_the_real_extract():
     rows = read_rows("extract.csv", b"\xef\xbb\xbf" + CSV_NO_HEADER.encode())
-    assert rows == [["AX12.34560-1", "CP-32", "ALARM HORN"], ["AIM32.32025A-1", "CP-32", "AC INTERFACE MODULE"]]
+    assert rows == [["AH32.32240-1", "CP-32", "ALARM HORN"], ["AXM32.32025A-1", "CP-32", "AC INTERFACE MODULE"]]
 
 
 def test_excel_windows_csv_encoding_is_decoded():
@@ -90,13 +90,13 @@ def test_headerless_sheet_maps_in_the_labels_own_order():
 
 
 def test_the_owners_column_titles_are_recognised_as_a_header():
-    rows = [["DEVICE", "CONTROL PANEL", "DEVICE DESCRIPTION"], ["AX12", "CP-32", "ALARM HORN"]]
+    rows = [["DEVICE", "CONTROL PANEL", "DEVICE DESCRIPTION"], ["AH32", "CP-32", "ALARM HORN"]]
     m = map_columns(DEVICE, rows)
     assert m.has_header and m.columns == ("device_name", "panel_name", "device_type")
 
 
 def test_header_columns_may_be_in_any_order_with_extras_ignored():
-    rows = [["Description", "Notes", "Tag", "Panel"], ["ALARM HORN", "x", "AX12", "CP-32"]]
+    rows = [["Description", "Notes", "Tag", "Panel"], ["ALARM HORN", "x", "AH32", "CP-32"]]
     m = map_columns(DEVICE, rows)
     assert m.columns == ("device_type", None, "device_name", "panel_name") and m.ignored == ("Notes",)
 

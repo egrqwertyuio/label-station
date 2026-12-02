@@ -21,7 +21,7 @@
       {% for f in tpl.fields %}<dt>{{ f.label }}</dt><dd>{{ r.entered[f.name] or '—' }}</dd>{% endfor %}
     </dl>
     <div class="actions">
-      <a class="button primary" href="{{ url_for('form', name=r.template, copies=r.copies, **r.entered) }}">Print another like this</a>
+      <a class="button primary" href="{{ again_url }}">Print another like this</a>
       <a class="button" href="{{ url_for('form', name=r.template) }}">New {{ tpl.title|lower }}</a>
       <a class="button" href="{{ url_for('index') }}">All labels</a>
     </div>

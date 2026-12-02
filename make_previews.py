@@ -14,12 +14,12 @@ from PIL import Image, ImageDraw
 from config import load_config
 from logo_tool import png_to_bitmap
 from preview import render_preview
-from templates_def import TEMPLATES
+from standard_templates import TEMPLATES
 from tspl import build_job
 
 SAMPLES = {
     "device": {"panel_name": "LP-1A", "device_name": "MCC-4 Main Breaker", "device_type": "Circuit Breaker 800A"},
-    "binder": {"company": "Acme Industrial Corp", "city": "Cincinnati, OH",
+    "binder": {"company": "Acme Industrial Corp", "city": "Cleveland, OH",
                "project_number": "24-1187", "panel_number": "MCC-4"},
 }
 

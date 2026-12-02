@@ -74,7 +74,7 @@ Log out and back in (or reboot) so the new 'lp' group applies to $APP_USER.
    python3 print_label.py --template device --mock --out /run/labelstation \\
        --set panel_name=LP-1A --set device_name="Main Brkr" --set device_type="Breaker 800A"
    python3 print_label.py --template binder --mock --out /run/labelstation \\
-       --set company="Acme Corp" --set city="Cincinnati, OH" \\
+       --set company="Acme Corp" --set city="Cleveland, OH" \\
        --set project_number=24-1187 --set panel_number=MCC-4
    ls /run/labelstation
 
@@ -85,7 +85,7 @@ Log out and back in (or reboot) so the new 'lp' group applies to $APP_USER.
    python3 print_label.py --template device \\
        --set panel_name=LP-1A --set device_name="Main Brkr" --set device_type="Breaker 800A"
    python3 print_label.py --template binder \\
-       --set company="Acme Corp" --set city="Cincinnati, OH" \\
+       --set company="Acme Corp" --set city="Cleveland, OH" \\
        --set project_number=24-1187 --set panel_number=MCC-4
 
 Config: sudo nano $DEST/config.yaml   (label size, dpi, direction, density)

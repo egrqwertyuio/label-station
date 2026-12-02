@@ -280,3 +280,139 @@ def test_picture_template_survives_upload_and_preview(client):
     j = client.post("/api/designer/preview", json={"template": with_image(), "values": {"part": "X"}}).get_json()
     assert j["ok"], j
     assert upload(client, with_image()).status_code == 303
+
+
+def test_wrap_to_two_lines_wraps_at_full_size_instead_of_shrinking_first(tmp_path):
+    long = "Bracket assembly with mounting hardware kit"
+    wrap = render(tmp_path, mod(), {"part": "X-100", "desc": long})
+    assert any("wrapped" in n for n in wrap.notes) and not any("shrunk" in n for n in wrap.notes)
+    assert not wrap.warnings
+
+
+def test_done_page_works_when_a_field_is_called_name(client):
+    d = mod(fields=[{"name": "name", "label": "Name", "required": True}],
+            elements=[{"type": "text", "text": "{name}", "x_mm": 5, "y_mm": 5, "size_pt": 20, "width_mm": 90}])
+    tpl = upload(client, d).headers["Location"].rsplit("/", 1)[1]
+    r = client.post(f"/print/{tpl}", data={"name": "Pump & Motor", "copies": "2"})
+    assert r.status_code == 303
+    page = client.get(r.headers["Location"])
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert f"/label/{tpl}?copies=2&amp;name=Pump+%26+Motor" in html
+    again = client.get(f"/label/{tpl}?copies=2&name=Pump+%26+Motor").get_data(as_text=True)
+    assert 'value="Pump &amp; Motor"' in again
+
+
+@pytest.mark.parametrize("bad", ["elements", "dataset", "submit", "action", "method", "length", "copies"])
+def test_field_names_that_shadow_html_form_properties_are_refused(bad):
+    d = mod(fields=[{"name": bad, "label": "X", "required": True}],
+            elements=[{"type": "text", "text": "{" + bad + "}", "x_mm": 5, "y_mm": 5, "size_pt": 12, "width_mm": 50}])
+    with pytest.raises(ct.TemplateFileError, match="reserved word"):
+        ct.parse_template(d)
+
+
+def test_errors_are_friendly_pages_or_json_not_bare_server_text(client):
+    r = client.get("/label/cdeadbeef00")
+    assert r.status_code == 404 and "All labels" in r.get_data(as_text=True) and "<h1>Not found</h1>" in r.get_data(as_text=True)
+    j = client.get("/api/batch/nope")
+    assert j.status_code == 404 and j.get_json()["ok"] is False
+    big = client.post("/custom/upload", data={"file": (io.BytesIO(b"x" * (3 * 1024 * 1024)), "t.json")},
+                      content_type="multipart/form-data", headers={"Accept": "application/json"})
+    assert big.status_code == 413 and "too large" in big.get_json()["error"]
+
+
+def test_security_headers_do_not_break_same_origin_form_posts(client):
+    r = client.get("/")
+    assert r.headers["X-Frame-Options"] == "DENY" and "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+    assert r.headers["Referrer-Policy"] == "same-origin"            # "no-referrer" would make Chrome send Origin: null
+    assert client.post("/custom/cabc/forget", headers={"Origin": "null"}).status_code == 403
+    assert client.post("/custom/cabc/forget", headers={"Origin": "http://localhost"}).status_code == 303
+
+
+def test_deeply_nested_json_is_a_clean_answer_not_a_crash(client):
+    r = client.post("/api/designer/preview", data=b"[" * 200000, content_type="application/json")
+    assert r.status_code == 200 and r.get_json()["ok"] is False
+    r = client.post("/api/preview/device", data=b'{"values": "x"}', content_type="application/json")
+    assert r.status_code == 200 and r.get_json()["ok"] is False
+
+
+# ---- value column: "DEVICE: {field}" keeps its label put and wraps the value under itself
+def vc(**over):
+    d = mod(fields=[{"name": "desc", "label": "Description", "required": False}],
+            elements=[{"type": "text", "text": "DEVICE: {desc}", "x_mm": 5.9, "y_mm": 24, "size_pt": 12.7, "width_mm": 64.4,
+                       "max_lines": 2, "font": "sans-bold", "value_x_mm": 31.4, **over}])
+    return d
+
+
+def test_value_column_splits_label_and_value_like_the_standard_device_label():
+    tpl = ct.parse_template(vc())
+    label, value = tpl.elements
+    assert (label.text, label.x_mm, label.max_lines) == ("DEVICE:", 5.9, 1)
+    assert (value.text, value.x_mm, value.max_lines, value.wrap_anchor, value.baseline) == ("{desc}", 31.4, 2, "top", True)
+    assert abs((value.x_mm + value.max_width_mm) - (5.9 + 64.4)) < 1e-9           # same right edge as the box
+
+
+def test_value_column_wrapped_lines_line_up_under_the_value(tmp_path):
+    from tspl import Bitmap
+    job = render(tmp_path, vc(), {"desc": "DISTRIBUTED CONTROL PANEL"})
+    bm = [c for c in job.commands if isinstance(c, Bitmap)]
+    assert len(bm) == 3 and any("wrapped" in n for n in job.notes)
+    label, l1, l2 = bm
+    assert abs(l1.x - l2.x) < 20 and l1.x - label.x > 250      # both value lines start in the value column (31.4 mm)
+    plain = render(tmp_path, mod(fields=[{"name": "desc", "label": "D", "required": False}],
+                                 elements=[{"type": "text", "text": "DEVICE: {desc}", "x_mm": 5.9, "y_mm": 24, "size_pt": 12.7,
+                                            "width_mm": 64.4, "max_lines": 2}]), {"desc": "DISTRIBUTED CONTROL PANEL"})
+    pl = [c for c in plain.commands if isinstance(c, Bitmap)]
+    assert abs(pl[1].x - pl[0].x) < 20                          # without a value column the 2nd line returns to the left edge
+
+
+@pytest.mark.parametrize("over, msg", [
+    ({"value_x_mm": 5.9}, "inside the text box"), ({"value_x_mm": 70.0}, "inside the text box"),
+    ({"value_x_mm": "far"}, "must be a number"), ({"text": "{desc}"}, "needs a label"),
+    ({"text": "No fields here"}, "needs a label")])
+def test_bad_value_column_is_refused_with_a_reason(over, msg):
+    with pytest.raises(ct.TemplateFileError, match=msg):
+        ct.parse_template(vc(**over))
+
+
+# ---- "Adjust layout": open a standard or loaded label in the designer without export/import
+def test_adjust_layout_opens_the_standard_label_in_the_designer(client):
+    page = client.get("/designer?template=binder").get_data(as_text=True)
+    assert 'id="d-start"' in page and "Adjusting the standard Binder label" in page
+    assert '"city"' in page and "CITY: {city}" in page and "Customer, City" not in page
+    assert client.get("/designer").get_data(as_text=True).count('id="d-start"') == 0      # a plain designer starts empty
+
+
+def test_adjust_layout_for_unknown_and_hostile_names_is_a_clean_404(client):
+    for n in ("nope", "../app", "c" * 500, "%00", "<script>"):
+        r = client.get("/designer", query_string={"template": n})
+        assert r.status_code == 404 and "not loaded" in r.get_data(as_text=True), n
+
+
+def test_adjust_layout_buttons_are_on_the_home_and_form_pages(client):
+    home = client.get("/").get_data(as_text=True)
+    assert home.count("Adjust layout") >= 3 and "/designer?template=device" in home and "/designer?template=binder" in home
+    assert "/designer?template=binder" in client.get("/label/binder").get_data(as_text=True)
+    name = upload(client, GOOD).headers["Location"].rsplit("/", 1)[1]
+    assert f"/designer?template={name}" in client.get("/").get_data(as_text=True)
+    page = client.get(f"/designer?template={name}").get_data(as_text=True)
+    assert "Adjusting the Part tag" in page and "standard Part tag" not in page
+    client.post(f"/custom/{name}/forget")
+    assert client.get(f"/designer?template={name}").status_code == 404                  # forgotten with the label
+
+
+def test_adjusted_standard_label_keeps_its_spreadsheet_columns(client):
+    from standard_templates import SOURCES
+    src = json.loads(json.dumps(SOURCES["binder"]))
+    for e in src["elements"]:
+        if e["text"].startswith(("PROJECT", "PANEL")):
+            e["y_mm"] += 4                                       # the engineer made room for a two-line city
+    src["title"] = "Binder label (adjusted)"
+    name = upload(client, src).headers["Location"].rsplit("/", 1)[1]
+    csv_ = b"Customer,City,Project #,Panel\r\nAcme,Indianapolis Heights Township IN,24-1,MCC-1\r\nBeta,Dayton OH,24-2,MCC-2\r\n"
+    r = client.post(f"/batch/{name}/upload", data={"file": (io.BytesIO(csv_), "b.csv"), "header": "auto"},
+                    content_type="multipart/form-data")
+    assert r.status_code == 303
+    review = client.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Acme" in review and "Indianapolis Heights Township IN" in review and "Can't print" not in review
+    assert "Binder label (adjusted)" in client.get("/").get_data(as_text=True)

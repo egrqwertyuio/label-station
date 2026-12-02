@@ -7,7 +7,7 @@ import printer
 from batch import BatchRun, build_review
 from config import Config
 from sheets import Mapping, map_columns
-from templates_def import BINDER, DEVICE
+from legacy_layouts import BINDER, DEVICE
 from tspl import build_job
 
 HEADERLESS = Mapping(("device_name", "panel_name", "device_type"), False, ())
@@ -24,10 +24,10 @@ def review(rows, mapping=HEADERLESS, tpl=DEVICE):
 # ---- review
 def test_review_classifies_rows_and_numbers_them_like_the_sheet():
     rows = [["DEVICE", "PANEL", "DESC"],                      # row 1 = header
-            ["AX12.34560-1", "CP-32", "ALARM HORN"],           # 2 ok
+            ["AH32.32240-1", "CP-32", "ALARM HORN"],           # 2 ok
             ["", "", ""],                                      # 3 blank
-            ["AIM32.1-1", "CP-32", "VARIABLE FREQUENCY DRIVE"],  # 4 wrapped -> notes
-            ["AX12.34560-1", "CP-32", "ALARM HORN"],           # 5 duplicate of row 2
+            ["AXM32.1-1", "CP-32", "VARIABLE FREQUENCY DRIVE"],  # 4 wrapped -> notes
+            ["AH32.32240-1", "CP-32", "ALARM HORN"],           # 5 duplicate of row 2
             ["X1", "", "MOTOR"],                               # 6 missing panel
             ["Y" * 200, "CP-1", "MOTOR"]]                      # 7 too long
     r = review(rows, Mapping(HEADERLESS.columns, True, ()))
@@ -46,13 +46,13 @@ def test_review_flags_truncation_as_a_warning_but_still_selects_it():
 
 
 def test_review_works_for_the_binder_template_by_position():
-    m = map_columns(BINDER, [["Acme", "Cincinnati, OH", "24-1187", "MCC-4"]])
-    r = review([["Acme", "Cincinnati, OH", "24-1187", "MCC-4"]], m, BINDER)
+    m = map_columns(BINDER, [["Acme", "Cleveland, OH", "24-1187", "MCC-4"]])
+    r = review([["Acme", "Cleveland, OH", "24-1187", "MCC-4"]], m, BINDER)
     assert r.rows[0].status == batch.OK and r.rows[0].values["panel_number"] == "MCC-4"
 
 
 def test_short_rows_report_the_missing_cells():
-    r = review([["AX12", "CP-32"]])
+    r = review([["AH32", "CP-32"]])
     assert r.rows[0].status == batch.ERROR and "Device" in r.rows[0].errors[0]
 
 

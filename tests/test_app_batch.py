@@ -12,13 +12,13 @@ import sheets
 from test_app import write_cfg
 
 SHEET = (
-    "AX12.34560-1,CP-32,ALARM HORN\r\n"
-    "AIM32.32025A-1,CP-32,AC INTERFACE MODULE\r\n"
+    "AH32.32240-1,CP-32,ALARM HORN\r\n"
+    "AXM32.32025A-1,CP-32,AC INTERFACE MODULE\r\n"
     ",,\r\n"
     "VFD33.33122A,CP-33,VARIABLE FREQUENCY DRIVE\r\n"
-    "AX12.34560-1,CP-32,ALARM HORN\r\n"          # duplicate of row 1
+    "AH32.32240-1,CP-32,ALARM HORN\r\n"          # duplicate of row 1
     "BAD1,,PHOTOEYE\r\n"                          # missing panel
-    "SFST32.32045,CP-32,SOFT START\r\n"
+    "SFXT32.32045,CP-32,SOFT START\r\n"
 )
 
 
@@ -147,7 +147,7 @@ def test_print_selected_rows_runs_in_the_background_and_reports(client, tmp_path
     text = rep.get_data(as_text=True).lstrip("﻿")
     lines = text.strip().splitlines()
     assert lines[0].startswith("Row,Device,Control Panel,Device Description,Result,Details")
-    assert any(l.startswith("1,AX12.34560-1") and "Printed" in l for l in lines)
+    assert any(l.startswith("1,AH32.32240-1") and "Printed" in l for l in lines)
     assert any(l.startswith("5,") and "Not printed" in l and "Same as row 1" in l for l in lines)
     assert any(l.startswith("6,BAD1") and "Skipped (error)" in l for l in lines)
 
@@ -181,7 +181,7 @@ def test_real_mode_writes_each_label_to_the_device_and_waits_for_idle(client, tm
     s = wait_done(client, tok)
     assert s["state"] == "done" and s["printed"] == 3
     sent = (tmp_path / "lp0").read_bytes()
-    assert sent.count(b"SIZE 3.000,2.000") == 3 and sent.count(b"PRINT 1,1") == 3
+    assert sent.count(b"SIZE 3.000,1.750") == 3 and sent.count(b"PRINT 1,1") == 3
     assert len(polls) == 4                                                          # before each + after the last
 
 
@@ -199,8 +199,10 @@ def test_printer_out_of_labels_stops_at_that_row_and_resume_finishes(client, tmp
     assert "resume" in page.lower()
     assert client.post(f"/batch/run/{tok}/resume").status_code == 303
     s2 = wait_done(client, tok)
-    assert s2["state"] == "done" and s2["printed"] == 2 and s2["total"] == 2        # just the remaining two
+    assert s2["state"] == "done" and s2["printed"] == 4 and s2["total"] == 4        # the whole batch, not just the rest
     assert (tmp_path / "lp0").read_bytes().count(b"PRINT 1,1") == 4
+    report = client.get(f"/batch/run/{tok}/report.csv").get_data(as_text=True)
+    assert report.count(",Printed,") == 4                                           # incl. the two printed before the stop
 
 
 def test_only_one_batch_at_a_time_and_cancel(client, monkeypatch):

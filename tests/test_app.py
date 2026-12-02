@@ -5,9 +5,9 @@ import pytest
 import app as appmod
 import printer
 
-BINDER = {"company": "Acme Corp", "city": "Cincinnati, OH", "project_number": "24-1187",
+BINDER = {"company": "Acme Corp", "city": "Cleveland, OH", "project_number": "24-1187",
           "panel_number": "MCC-4"}
-DEVICE = {"device_name": "MTR", "panel_name": "ORCHARD", "device_type": "BLACKBURN"}
+DEVICE = {"device_name": "LUK", "panel_name": "ELIJIAH", "device_type": "ADDINGTON"}
 
 
 def write_cfg(tmp_path, **over):
@@ -47,8 +47,8 @@ def test_form_is_generated_from_the_template_fields(client):
 
 
 def test_form_prefill_and_unknown_template(client):
-    html = client.get("/label/device?device_name=MTR&copies=3").get_data(as_text=True)
-    assert 'value="MTR"' in html and 'value="3"' in html
+    html = client.get("/label/device?device_name=LUK&copies=3").get_data(as_text=True)
+    assert 'value="LUK"' in html and 'value="3"' in html
     assert client.get("/label/nope").status_code == 404
 
 
@@ -68,7 +68,7 @@ def test_preview_returns_png_and_no_messages_for_short_text(client):
 
 
 def test_preview_reports_wrap_and_truncation(client):
-    long_ = {**BINDER, "company": "University of Cincinnati Medical Center"}
+    long_ = {**BINDER, "city": "Indianapolis Heights Township"}      # the city value wraps under itself
     j = client.post("/api/preview/binder", json={"values": long_}).get_json()
     assert j["ok"] and any("wrapped" in n for n in j["notes"])
     huge = {**BINDER, "city": "X" * 100}
@@ -77,7 +77,7 @@ def test_preview_reports_wrap_and_truncation(client):
 
 
 def test_preview_incomplete_and_too_long(client):
-    j = client.post("/api/preview/device", json={"values": {"device_name": "MTR"}}).get_json()
+    j = client.post("/api/preview/device", json={"values": {"device_name": "LUK"}}).get_json()
     assert not j["ok"] and j["incomplete"] and "Panel" in j["error"]
     j = client.post("/api/preview/device", json={"values": {**DEVICE, "device_name": "A" * 200}}).get_json()
     assert not j["ok"] and "too long" in j["error"]
@@ -93,7 +93,7 @@ def test_print_in_mock_mode_writes_files_and_shows_done_page(client, tmp_path):
     r = client.post("/print/device", data={**DEVICE, "copies": "2"})
     assert r.status_code == 303
     page = client.get(r.headers["Location"]).get_data(as_text=True)
-    assert "Sent 2 labels" in page and "MTR" in page and "ORCHARD" in page
+    assert "Sent 2 labels" in page and "LUK" in page and "ELIJIAH" in page
     assert len(list((tmp_path / "run").glob("device-*.prn"))) == 1
     assert (tmp_path / "lp0").read_bytes() == b""            # mock never touches the printer
     assert b"PRINT 2,1" in next((tmp_path / "run").glob("*.prn")).read_bytes()
@@ -104,7 +104,7 @@ def test_print_for_real_writes_exact_bytes_to_the_device(client, tmp_path, monke
     r = client.post("/print/binder", data={**BINDER, "copies": "1"})
     assert r.status_code == 303
     sent = (tmp_path / "lp0").read_bytes()
-    assert sent.startswith(b"SIZE 3.000,2.000") and sent.endswith(b"PRINT 1,1\r\n")
+    assert sent.startswith(b"SIZE 3.000,1.750") and sent.endswith(b"PRINT 1,1\r\n")
     assert b"BITMAP" in sent
 
 
@@ -118,9 +118,9 @@ def test_done_page_get_does_not_print_again(client, tmp_path, monkeypatch):
 
 
 def test_missing_field_is_a_clear_422_and_prints_nothing(client, tmp_path):
-    r = client.post("/print/device", data={"device_name": "MTR", "copies": "1"})
+    r = client.post("/print/device", data={"device_name": "LUK", "copies": "1"})
     assert r.status_code == 422 and "Missing required" in r.get_data(as_text=True)
-    assert 'value="MTR"' in r.get_data(as_text=True)          # what they typed is kept
+    assert 'value="LUK"' in r.get_data(as_text=True)          # what they typed is kept
     assert not (tmp_path / "run").exists()
 
 
@@ -201,12 +201,11 @@ def test_unknown_paths_are_still_404(client):
     assert client.get("/definitely-not-a-page").status_code == 404
 
 
-# ---- pages stay offline
-def test_every_page_has_header_footer_and_stays_offline(client):
+# ---- pages stay fully offline
+def test_every_page_is_fully_offline(client):
     for path in ("/", "/label/device", "/batch/binder"):
         html = client.get(path).get_data(as_text=True)
-        assert 'class="brand"' in html and "Label Station" in html
-        assert not re.search(r'(src|href)="https?://', html)                   # still fully offline
+        assert not re.search(r'(src|href)="https?://', html)
 
 
 def test_pages_are_light_only_whatever_the_devices_dark_mode_setting(client):

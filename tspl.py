@@ -300,6 +300,18 @@ def effective_cfg(template: Template, cfg: Config) -> Config:
                                label_height_in=template.height_mm / 25.4)
 
 
+def _overlap_warnings(boxes: list[tuple[int, str, int, int, int, int, int]]) -> list[str]:
+    """Text of different elements that runs into each other (e.g. a two-line city over the next row)."""
+    out: list[str] = []
+    for i, (ea, ta, ax0, ay0, ax1, ay1, capa) in enumerate(boxes):
+        for eb, tb, bx0, by0, bx1, by1, capb in boxes[i + 1:]:
+            if ea == eb:
+                continue
+            if min(ax1, bx1) - max(ax0, bx0) > 2 and min(ay1, by1) - max(ay0, by0) > 0.1 * min(capa, capb):
+                out.append(f"{ta!r} runs into {tb!r}. Use Adjust layout to make room for it.")
+    return out
+
+
 def build_job(
     template: Template,
     values: dict[str, str],
@@ -332,6 +344,7 @@ def build_job(
         return resolve_path(el.font_file) if el.font_file else path
 
     requests: dict[int, tuple[str, int, int | None]] = {}
+    text_boxes: list[tuple[int, str, int, int, int, int, int]] = []   # (element, line, x0, y0, x1, y1, cap)
 
     def ttf_request(el: TextElement) -> tuple[str, int, int | None]:
         """(text, box width, forced font px) for a ttf element; computed once per element."""
@@ -384,6 +397,8 @@ def build_job(
                     lx += max_w - text_w
                 bmp, left, top = render_text(line, size, fp)
                 bx, by = lx + left + dx, top_y + i * (cap + gap) + cap + top
+                line_top = top_y + i * (cap + gap)
+                text_boxes.append((id(el), line, lx + dx, line_top, lx + dx + text_w, line_top + cap + cap // 4, cap))   # + room for descenders
                 _check_bounds(f"Text {line!r}", bx, by, text_w, bmp.height, W, H)  # not the padding
                 # BITMAP draws the pre-rendered text image (see textraster.py)
                 cmds.append(Bitmap(bx, by, bmp))
@@ -457,5 +472,6 @@ def build_job(
             )
             cmds.append(Barcode(x + dx, y, h, narrow, code))
 
+    warnings.extend(_overlap_warnings(text_boxes))
     cmds.append(Print(copies))
     return Job(cmds, W, H, dpi, warnings, notes)

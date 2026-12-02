@@ -6,9 +6,8 @@ from PIL import Image
 from config import Config, ConfigError
 from logo_tool import LogoBitmap, LogoError, png_to_bitmap
 from preview import render_preview
-from templates_def import (
-    BINDER, DEVICE, TEMPLATES, BarcodeElement, LogoElement, Template, TextElement,
-)
+from legacy_layouts import BINDER, DEVICE, TEMPLATES
+from templates_def import BarcodeElement, LogoElement, Template, TextElement
 from tspl import (
     LayoutError, TemplateError, build_job, in_to_dots, mm_to_dots, sanitize_text,
 )
@@ -23,7 +22,7 @@ BUILTIN_DEVICE = Template(
         TextElement("{panel_name}", 30.8, 15.7, 4.2, max_width_mm=38.4),
         TextElement("DEVICE:", 5.3, 23.9, 4.2),
         TextElement("{device_name}", 30.8, 23.9, 4.2, max_width_mm=38.4),
-        TextElement("Support: +1-800-555-0100", 23.9, 38, 2.1, max_width_mm=52.5, align="right"),
+        TextElement("Support: +1-555-010-0199", 23.9, 38, 2.1, max_width_mm=52.5, align="right"),
     ),
 )
 
@@ -42,7 +41,7 @@ BUILTIN_BINDER = Template(
 )
 
 DEVICE_VALS = {"panel_name": "LP-1A", "device_name": "Main Breaker", "device_type": "Breaker 800A"}
-BINDER_VALS = {"company": "Acme Corp", "city": "Cincinnati, OH",
+BINDER_VALS = {"company": "Acme Corp", "city": "Cleveland, OH",
                "project_number": "24-1187", "panel_number": "MCC-4"}
 
 PREAMBLE = (
@@ -66,7 +65,7 @@ def test_units():
 
 
 # ---- exact output
-SUPPORT = b'TEXT 518,449,"3",0,1,1,"Support: +1-800-555-0100"\r\n'
+SUPPORT = b'TEXT 518,449,"3",0,1,1,"Support: +1-555-010-0199"\r\n'
 
 
 SUPPORT_3X2 = SUPPORT.replace(b"TEXT 518,", b"TEXT 516,")  # box is clamped to the label edge: 282+618-384
@@ -116,7 +115,7 @@ def test_binder_label_exact_bytes_logo_disabled_no_barcode():
     job = build_job(BUILTIN_BINDER, BINDER_VALS, cfg())
     assert job.to_bytes() == PREAMBLE + (
         b'TEXT 59,224,"4",0,2,2,"Acme Corp"\r\n'
-        b'TEXT 59,307,"5",0,1,1,"Cincinnati, OH"\r\n'
+        b'TEXT 59,307,"5",0,1,1,"Cleveland, OH"\r\n'
         b'TEXT 59,390,"5",0,1,1,"Project # 24-1187"\r\n'
         b'TEXT 59,472,"5",0,1,1,"Panel MCC-4"\r\n'
         b"PRINT 1,1\r\n"
@@ -398,7 +397,7 @@ def test_support_line_is_exactly_10_6_pt():
     from textraster import text_width
     sup = bitmaps(build_job(DEVICE, REAL_VALS, cfg(label_width_in=3.0)))[-1]
     assert round(10.6 * 300 / 72) == 44
-    assert abs(sup.bitmap.width_dots - text_width(FONT, 44, "Support: +1-800-555-0100")) <= 8
+    assert abs(sup.bitmap.width_dots - text_width(FONT, 44, "Support: +1-555-010-0199")) <= 8
 
 
 def test_ttf_missing_font_is_clear_error():
@@ -453,8 +452,8 @@ def test_panel_and_device_rows_are_12_7_pt_and_keep_their_centre_line():
     assert abs(panel.y - bms[2].y) <= 1 and abs(bms[3].y - bms[4].y) <= 1
 
 
-# ---- binder label and size groups
-SHORT_BINDER = {"company": "Acme Corp", "city": "Cincinnati, OH",
+# ---- binder label (from the original label spec) and size groups
+SHORT_BINDER = {"company": "Acme Corp", "city": "Cleveland, OH",
                 "project_number": "24-1187", "panel_number": "MCC-4"}
 
 
@@ -519,7 +518,7 @@ def title_boxes(job):
 
 def test_normal_names_are_untouched_by_wrapping_and_have_no_notes():
     c = cfg(label_width_in=3.0)
-    for name in ("MTR", "Acme Corp"):
+    for name in ("LUK", "Acme Corp"):
         job = build_job(BINDER, {**SHORT_BINDER, "company": name}, c)
         assert job.warnings == [] and job.notes == []
         assert len(bitmaps(job)) == 8                       # one bitmap per text element
@@ -533,9 +532,9 @@ def test_medium_name_shrinks_on_one_line_and_says_so():
 
 def test_long_name_wraps_onto_two_centred_lines_inside_the_title_band():
     c = cfg(label_width_in=3.0)
-    job = build_job(BINDER, {**SHORT_BINDER, "company": "University of Cincinnati Medical Center"}, c)
+    job = build_job(BINDER, {**SHORT_BINDER, "company": "University of Cleveland Medical Center"}, c)
     assert len(bitmaps(job)) == 9 and job.warnings == []     # title became two bitmaps
-    assert job.notes == ["'University of Cincinnati Medical Center' wrapped onto 2 lines"]
+    assert job.notes == ["'University of Cleveland Medical Center' wrapped onto 2 lines"]
     (l1, t1, r1, b1), (l2, t2, r2, b2) = title_boxes(job)
     assert t2 > b1 - 6                                        # second line below the first
     assert abs((l1 + r1) / 2 - (l2 + r2) / 2) <= 6 and abs((l1 + r1) / 2 - 450) <= 8   # centred on the 900-dot label (test cfg has no trim)
@@ -544,7 +543,7 @@ def test_long_name_wraps_onto_two_centred_lines_inside_the_title_band():
 
 
 def test_overlong_name_truncates_last_line_with_a_warning():
-    long_ = "Cincinnati Children Hospital Medical Center North Campus Building"
+    long_ = "Cleveland Children Hospital Medical Center North Campus Building"
     job = build_job(BINDER, {**SHORT_BINDER, "company": long_}, cfg(label_width_in=3.0))
     assert len(job.warnings) == 1 and "truncated" in job.warnings[0] and "..." in job.warnings[0]
     assert all(ink_box(b)[2] <= 900 for b in bitmaps(job))
@@ -614,7 +613,7 @@ def test_text_element_validates_new_options():
 
 
 # ---- device titles are one fixed size; binder titles stay dynamic
-WIDEST_REAL_IDS = ["PXP12.34567A-1", "AIM32.32025A-1", "INTE33.33135-1", "VFD33.33307B", "AX12.34560-1"]
+WIDEST_REAL_IDS = ["PEV32.32025A-1", "AXM32.32025A-1", "INTE33.33135-1", "VFD33.33307B", "AH32.32240-1"]
 
 
 def title_ink_height(template, vals, c):
@@ -625,9 +624,9 @@ def title_ink_height(template, vals, c):
 def test_every_device_title_has_the_same_size_whatever_the_text():
     c = cfg(label_width_in=3.0)
     heights = {name: title_ink_height(DEVICE, {**REAL_VALS, "device_name": name}, c)
-               for name in ["MTR", "X1", "A", *WIDEST_REAL_IDS]}
+               for name in ["LUK", "X1", "A", *WIDEST_REAL_IDS]}
     assert max(heights.values()) - min(heights.values()) <= 3, heights   # round glyphs overshoot a little
-    assert abs(heights["MTR"] - 67) <= 3                              # 23.2 pt caps, 5.7 mm
+    assert abs(heights["LUK"] - 67) <= 3                              # 23.2 pt caps, 5.7 mm
 
 
 def test_the_widest_real_tags_fit_at_that_size_with_no_note_or_warning():
@@ -641,9 +640,9 @@ def test_the_widest_real_tags_fit_at_that_size_with_no_note_or_warning():
 
 def test_only_a_tag_longer_than_the_data_shrinks_and_it_says_so():
     c = cfg(label_width_in=3.0)
-    job = build_job(DEVICE, {**REAL_VALS, "device_name": "PXP12.34567A-1-EXTRA"}, c)   # 19 chars
-    assert any("PXP12.34567A-1-EXTRA" in n and "shrunk" in n for n in job.notes)
-    assert title_ink_height(DEVICE, {**REAL_VALS, "device_name": "PXP12.34567A-1-EXTRA"}, c) < 67
+    job = build_job(DEVICE, {**REAL_VALS, "device_name": "PEV32.32025A-1-EXTRA"}, c)   # 19 chars
+    assert any("PEV32.32025A-1-EXTRA" in n and "shrunk" in n for n in job.notes)
+    assert title_ink_height(DEVICE, {**REAL_VALS, "device_name": "PEV32.32025A-1-EXTRA"}, c) < 67
 
 
 def test_title_stays_on_its_old_centre_line_at_the_new_size():
@@ -657,3 +656,13 @@ def test_binder_titles_stay_dynamic():
     short = title_ink_height(BINDER, {**SHORT_BINDER, "company": "Acme"}, c)
     long_ = title_ink_height(BINDER, {**SHORT_BINDER, "company": "Acme Industrial Corp"}, c)
     assert short > long_ + 8                                           # fits the box, so size follows text
+
+
+@pytest.mark.parametrize("tpl_name, values", [
+    ("device", {"device_name": "AXM32.1-1", "panel_name": "CP-32", "device_type": "MOTOR PULLCORD SWITCH ASSEMBLY"}),
+    ("binder", {"company": "University of Cleveland Medical Center", "city": "Indianapolis Heights Township, IN",
+                "project_number": "24-1187", "panel_number": "MCC-4"})])
+def test_builtin_labels_fit_the_real_1_75_inch_stock(tpl_name, values):
+    job = build_job(TEMPLATES[tpl_name], values, dataclasses.replace(cfg(), label_height_in=1.75))
+    assert b"SIZE 4.000,1.750" in job.to_bytes()          # every element stays inside the shorter label (else LayoutError)
+    assert not [w for w in job.warnings if "too long" not in w]

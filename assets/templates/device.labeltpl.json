@@ -1,0 +1,99 @@
+{
+  "format": "labelstation-template",
+  "version": 1,
+  "title": "Device label",
+  "width_mm": 76.2,
+  "height_mm": 44.45,
+  "fields": [
+    {
+      "name": "device_name",
+      "label": "Device Name",
+      "required": true,
+      "hint": "Big title at the top",
+      "column": "Device",
+      "aliases": [
+        "device",
+        "tag",
+        "device tag",
+        "name"
+      ],
+      "sample": "DXP10.10234-1"
+    },
+    {
+      "name": "panel_name",
+      "label": "Panel",
+      "required": true,
+      "hint": "Printed after PANEL:",
+      "column": "Control Panel",
+      "aliases": [
+        "control panel",
+        "panel name",
+        "cp"
+      ],
+      "sample": "CP-10"
+    },
+    {
+      "name": "device_type",
+      "label": "Device",
+      "required": true,
+      "hint": "Printed after DEVICE:",
+      "column": "Device Description",
+      "aliases": [
+        "device description",
+        "device desc",
+        "description",
+        "device type",
+        "type"
+      ],
+      "sample": "DISTRIBUTED CONTROL PANEL"
+    }
+  ],
+  "elements": [
+    {
+      "type": "text",
+      "text": "{device_name}",
+      "x_mm": 4.9,
+      "y_mm": 5.2,
+      "size_pt": 24,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 1,
+      "font": "sans-bold"
+    },
+    {
+      "type": "text",
+      "text": "PANEL: {panel_name}",
+      "x_mm": 5,
+      "y_mm": 17,
+      "size_pt": 14,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 2,
+      "font": "sans",
+      "value_x_mm": 27
+    },
+    {
+      "type": "text",
+      "text": "Support: +1-555-010-0199",
+      "x_mm": 30.7,
+      "y_mm": 39.1,
+      "size_pt": 10,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 1,
+      "font": "sans-bold"
+    },
+    {
+      "type": "text",
+      "text": "DEVICE: {device_type}",
+      "x_mm": 5,
+      "y_mm": 25,
+      "size_pt": 14,
+      "width_mm": 66.2,
+      "align": "left",
+      "max_lines": 2,
+      "font": "sans",
+      "value_x_mm": 27
+    }
+  ]
+}

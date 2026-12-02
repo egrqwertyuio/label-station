@@ -21,7 +21,8 @@ import threading
 import time
 from collections import OrderedDict
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
+from werkzeug.exceptions import HTTPException
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_file, url_for
 
@@ -33,7 +34,8 @@ from config import Config, ConfigError, load_config, resolve_path
 from custom_templates import TemplateFileError
 from logo_tool import LogoError
 from preview import render_preview
-from templates_def import TEMPLATES, Template
+from standard_templates import SOURCES as STANDARD_SOURCES, TEMPLATES
+from templates_def import Template
 from textraster import FontError
 from tspl import Job, LayoutError, TemplateError, build_job, effective_cfg
 
@@ -56,6 +58,7 @@ _print_lock = threading.Lock()          # one job at a time on the printer
 _results: "OrderedDict[str, dict]" = OrderedDict()   # token -> outcome, for the done page
 _reviews: "OrderedDict[str, batch.Review]" = OrderedDict()   # uploaded sheets, in memory only
 _custom: "OrderedDict[str, Template]" = OrderedDict()   # uploaded custom label templates, in memory only
+_custom_src: dict[str, dict] = {}       # the template file each custom label came from (for "Adjust layout")
 _runs: dict[str, batch.BatchRun] = {}
 _runs_lock = threading.Lock()
 
@@ -93,6 +96,60 @@ def same_origin_only() -> None:
             abort(403)
 
 
+_HEADINGS = {403: "Not allowed", 404: "Not found", 405: "Not allowed", 413: "File too large",
+             422: "Could not use that"}
+
+
+def _error_response(code: int, message: str):
+    """Friendly page (or JSON for scripts) instead of the bare server error text."""
+    wants_json = request.path.startswith("/api/") or request.headers.get("Accept", "").startswith("application/json")
+    if wants_json:
+        return jsonify(ok=False, error=message), code
+    try:
+        return render_template("error.html", heading=_HEADINGS.get(code, "Something went wrong"), message=message), code
+    except Exception:       # e.g. a malformed Host header breaks url_for; an error page must never fail itself
+        return Response(message, status=code, mimetype="text/plain")
+
+
+@app.errorhandler(HTTPException)
+def http_error(exc: HTTPException):
+    code = exc.code or 500
+    if code == 413:
+        mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        return _error_response(413, f"That file is too large (the limit is about {mb} MB).")
+    return _error_response(code, exc.description or "Something went wrong.")
+
+
+@app.errorhandler(Exception)
+def unexpected_error(exc: Exception):
+    app.logger.exception("Unhandled error on %s %s", request.method, request.path)
+    return _error_response(500, "The label station hit an unexpected problem. If a label was being "
+                                "printed it may or may not have printed; check the printer before trying again.")
+
+
+def json_body() -> dict:
+    """The request's JSON object, or {} if it is missing, malformed, absurdly nested or not an object."""
+    try:
+        data = request.get_json(silent=True)
+    except RecursionError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+@app.after_request
+def security_headers(resp: Response) -> Response:
+    """The page prints on a real printer: refuse framing (clickjacked Print buttons) and any script
+    that is not our own file. Everything the pages use is same-origin, data: images or inline styles."""
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")   # "no-referrer" makes browsers send Origin: null on form posts
+    resp.headers.setdefault("Content-Security-Policy",
+                            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                            "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
+                            "form-action 'self'; base-uri 'self'; frame-ancestors 'none'")
+    return resp
+
+
 def find_template(name: str) -> Template | None:
     return TEMPLATES.get(name) or _custom.get(name)
 
@@ -105,11 +162,12 @@ def get_template(name: str) -> Template:
     return tpl
 
 
-def register_custom(tpl: Template) -> None:
+def register_custom(tpl: Template, source: dict) -> None:
     _custom[tpl.name] = tpl
+    _custom_src[tpl.name] = source
     _custom.move_to_end(tpl.name)
     while len(_custom) > MAX_CUSTOM:
-        _custom.popitem(last=False)
+        _custom_src.pop(_custom.popitem(last=False)[0], None)
 
 
 def clean_values(tpl: Template, raw: dict) -> dict[str, str]:
@@ -162,12 +220,12 @@ def form(name: str):
 def api_preview(name: str):
     """Render the label (no printing). Always 200 with {ok, ...}; errors are user text."""
     tpl = get_template(name)
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         cfg, err = load_cfg()
         if err or cfg is None:
             raise ConfigError(err or "config invalid")
-        values = clean_values(tpl, data.get("values", {}))
+        values = clean_values(tpl, data.get("values") if isinstance(data.get("values"), dict) else {})
         missing = missing_required(tpl, values)
         if missing:
             return jsonify(ok=False, incomplete=True, error="Fill in: " + ", ".join(missing),
@@ -218,13 +276,25 @@ def done(token: str):
     result = _results.get(token)
     if result is None:
         return redirect(url_for("index"))
-    return render_template("done.html", r=result, tpl=get_template(result["template"]))
+    # Built with urlencode, not url_for(**entered): a custom field may be called "name", which
+    # url_for would take as the template name.
+    again = url_for("form", name=result["template"]) + "?" + urlencode({"copies": result["copies"], **result["entered"]})
+    return render_template("done.html", r=result, tpl=get_template(result["template"]), again_url=again)
 
 
 # ------------------------------------------------------------------ custom labels
 @app.get("/designer")
 def designer():
-    return render_template("designer.html", max_len=MAX_FIELD_LEN,
+    """The Label Designer. `?template=<name>` opens a standard or loaded label's own design to adjust."""
+    start = None
+    if "template" in request.args:
+        name = request.args["template"]
+        source = STANDARD_SOURCES.get(name) or _custom_src.get(name)
+        if source is None:
+            abort(404, description="That label is not loaded (custom labels are forgotten when the station "
+                                   "restarts). Open the Designer from a label that is on the home page.")
+        start = {"name": name, "title": find_template(name).title, "standard": name in STANDARD_SOURCES, "file": source}
+    return render_template("designer.html", start=start, max_len=MAX_FIELD_LEN,
                            font_choices=[(k, v[0]) for k, v in custom_templates.FONTS.items()], max_fields=custom_templates.MAX_FIELDS,
                            max_elements=custom_templates.MAX_ELEMENTS,
                            w_range=(custom_templates.MIN_W_MM, custom_templates.MAX_W_MM),
@@ -245,7 +315,7 @@ def font_file(key: str):
 @app.post("/api/designer/preview")
 def api_designer_preview():
     """Render a draft template with the real engine (nothing is stored or printed)."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         tpl = custom_templates.parse_template(data.get("template"))
         cfg, err = load_cfg()
@@ -270,7 +340,8 @@ def custom_upload():
             data = f.read(custom_templates.MAX_FILE_BYTES + 1)
         finally:
             f.close()
-        tpl = custom_templates.parse_template(data)
+        source = custom_templates.decode_template(data)
+        tpl = custom_templates.parse_template(source)
         cfg, err = load_cfg()
         if cfg is None:
             raise ConfigError(err or "config invalid")
@@ -279,7 +350,7 @@ def custom_upload():
         if request.headers.get("Accept", "").startswith("application/json"):
             return jsonify(ok=False, error=str(exc)), 422
         return render_template("index.html", upload_error=str(exc)), 422
-    register_custom(tpl)
+    register_custom(tpl, source)
     target = url_for("form", name=tpl.name)
     if request.headers.get("Accept", "").startswith("application/json"):
         return jsonify(ok=True, url=target)
@@ -289,6 +360,7 @@ def custom_upload():
 @app.post("/custom/<name>/forget")
 def custom_forget(name: str):
     _custom.pop(name, None)
+    _custom_src.pop(name, None)
     return redirect(url_for("index"), code=303)
 
 
@@ -484,7 +556,9 @@ def batch_resume(token: str):
     rows = [r for r in review.rows if r.n in pending]
     if not rows or active_run() is not None:
         return redirect(url_for("batch_run", token=token), code=303)
-    run = batch.BatchRun(review, get_template(review.template), rows, old.copies, load_cfg, send_one, wait_ready)
+    kept = [o for o in old.outcomes if o.status != "not-printed"]      # printed or failed rows are done
+    run = batch.BatchRun(review, get_template(review.template), rows, old.copies, load_cfg, send_one, wait_ready,
+                         prior=kept)
     with _runs_lock:
         _runs[token] = run
     run.start()

@@ -30,7 +30,7 @@ def test_config_with_placeholders_is_rejected(tmp_path):
 def test_production_config_is_resolved_for_p1():
     cfg = load_config(PROD)
     cfg.ensure_printable()
-    assert (cfg.width_in, cfg.height_in, cfg.dpi) == (3.0, 2.0, 300)
+    assert (cfg.width_in, cfg.height_in, cfg.dpi) == (3.0, 1.75, 300)
     assert cfg.dpi_confirmed is True and cfg.warnings() == []
     assert cfg.logo_mode == "disabled" and cfg.barcode_enabled is False
 

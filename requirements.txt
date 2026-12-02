@@ -1,7 +1,4 @@
 PyYAML
 Pillow
-Flask
-openpyxl      # reading .xlsx uploads (CSV works without it)
-waitress      # production web server; the app falls back to Flask's built-in one without it
-pyusb         # only used when the printer has no /dev/usb/lp* device node
-pytest        # development
+pytest
+# added in later phases: Flask, openpyxl, pyusb
